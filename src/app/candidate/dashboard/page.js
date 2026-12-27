@@ -67,24 +67,24 @@ export default function CandidateDashboard() {
 
         {tab==='My Profile' && <p>Candidate profile, contact details, education, work experience, skills and preferred job roles will be managed here.</p>}
 
-        {tab==='AI Interview' && (
-          <>
-            <h3>Your AI-powered live interview</h3>
-            <p>Answer structured questions about your experience, customer handling, communication and role knowledge.</p>
-            <p style={{color:'#55d6c2'}}>Interview status: Not started</p>
-            <p style={{color:'#a9bdca'}}>Before starting, you will see the interview instructions, recording consent, data-use information and applicable fee details.</p>
-            <p>AI assessment will support candidate bucketing. Final hiring decisions remain with human recruiters and employers.</p>
-          </>
-        )}
-
-        {tab==='Job Matches' && <p>Your suitable job opportunities will appear here once matching is connected.</p>}
-        {tab==='Applications' && <p>View your submitted applications, interview schedules and recruitment progress here.</p>}
-        {tab==='Assessment Results' && <p>Your interview feedback, experience category and assessment results will appear here after assessment and review.</p>}
-      </section>
-
-      <footer style={{marginTop:35,color:'#829baa',fontSize:13}}>
-        JobConnect AI · Candidate-first recruitment · India
-      </footer>
-    </main>
-  );
-}
+      {tab==='AI Interview' && (
+  <div>
+    <h3>Your JobConnect AI Interview</h3>
+    <p>Complete your interview to help employers understand your communication skills, experience and job readiness.</p>
+    <a
+      href="/candidate/interview"
+      style={{
+        display:'inline-block',
+        padding:'14px 24px',
+        background:'#1b9e91',
+        color:'#ffffff',
+        borderRadius:8,
+        textDecoration:'none',
+        fontWeight:'bold',
+        marginTop:15
+      }}
+    >
+      Start AI Interview →
+    </a>
+  </div>
+)}
