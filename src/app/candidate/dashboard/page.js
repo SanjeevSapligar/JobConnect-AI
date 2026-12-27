@@ -88,3 +88,11 @@ export default function CandidateDashboard() {
     </a>
   </div>
 )}
+      </section>
+
+      <footer style={{marginTop:35,color:'#829baa',fontSize:13}}>
+        JobConnect AI · Candidate-first recruitment · India
+      </footer>
+    </main>
+  );
+}
