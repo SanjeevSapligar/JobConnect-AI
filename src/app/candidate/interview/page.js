@@ -39,6 +39,31 @@ export default function InterviewPage() {
     };
   }, []);
 
+  function speakQuestion(index = questionIndex) {
+    if (!('speechSynthesis' in window)) {
+      setError('Spoken questions are not supported in this browser. Please use the latest Google Chrome.');
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(questions[index]);
+    utterance.lang = 'en-IN';
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
+    utterance.onstart = () => setError('');
+    utterance.onerror = () => setError('The question could not be played. Please press “Repeat Question”.');
+    window.speechSynthesis.speak(utterance);
+  }
+
+  useEffect(() => {
+    if (cameraReady && !finished) {
+      speakQuestion(questionIndex);
+    }
+    return () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    };
+  }, [cameraReady, questionIndex, finished]);
+
   async function enableCamera() {
     setError('');
     setStarting(true);
@@ -196,7 +221,16 @@ export default function InterviewPage() {
                 }} />
               </div>
 
-              <h2 style={styles.question}>{questions[questionIndex]}</h2>
+              <h2 style={styles.question}>Listen to the question</h2>
+              {cameraReady && (
+                <button
+                  type="button"
+                  style={styles.secondaryButton}
+                  onClick={() => speakQuestion(questionIndex)}
+                >
+                  🔊 Repeat Question
+                </button>
+              )}
 
               {!consent ? (
                 <div style={styles.consentBox}>
