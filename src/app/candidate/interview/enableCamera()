@@ -35,7 +35,7 @@ export default function CandidateInterview() {
     };
   }, []);
 
-  async function enableCamera() {
+  async function onClick={enableCamera} {
     setError('');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
