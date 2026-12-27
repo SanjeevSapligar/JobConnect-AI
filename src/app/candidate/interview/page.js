@@ -403,8 +403,10 @@ const styles = {
   video: {
     display: 'block',
     width: '100%',
-    maxHeight: '480px',
-    minHeight: '240px',
+    maxWidth: '900px',
+    maxHeight: '360px',
+    minHeight: '220px',
+    margin: '18px auto',
     background: '#02090d',
     borderRadius: '16px',
     objectFit: 'cover'
