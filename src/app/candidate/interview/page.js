@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const questions = [
   'Please introduce yourself and describe your experience.',
@@ -13,210 +13,254 @@ const questions = [
 ];
 
 export default function CandidateInterview() {
-  const [answers, setAnswers] = useState(Array(questions.length).fill(''));
-  const [current, setCurrent] = useState(0);
-  const [completed, setCompleted] = useState(false);
-  const [listening, setListening] = useState(false);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
 
-  function updateAnswer(value) {
-    setAnswers(old => old.map((a, i) => i === current ? value : a));
-  }
+  const [consent, setConsent] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [videos, setVideos] = useState({});
+  const [error, setError] = useState('');
+  const [finished, setFinished] = useState(false);
 
-  function startVoice() {
-    const SpeechRecognition =
-      typeof window !== 'undefined' &&
-      (window.SpeechRecognition || window.webkitSpeechRecognition);
-
-    if (!SpeechRecognition) {
-      alert('Voice typing is not supported in this browser. Please type your answer.');
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-IN';
-    recognition.interimResults = false;
-    recognition.onstart = () => setListening(true);
-    recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
-
-    recognition.onresult = event => {
-      const spoken = event.results[0][0].transcript;
-      updateAnswer(answers[current] ? answers[current] + ' ' + spoken : spoken);
+  useEffect(() => {
+    return () => {
+      if (recorderRef.current?.state === 'recording') {
+        recorderRef.current.stop();
+      }
+      streamRef.current?.getTracks().forEach(track => track.stop());
     };
+  }, []);
 
-    recognition.start();
-  }
+  async function enableCamera() {
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: true
+      });
 
-  const answered = answers.filter(a => a.trim().length > 0).length;
-
-  function finishInterview() {
-    if (answered !== questions.length) {
-      alert('Please answer all six questions before submitting.');
-      return;
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      setCameraReady(true);
+    } catch (err) {
+      setError('Camera or microphone access was denied. Please allow access in your browser settings and try again.');
     }
-    setCompleted(true);
   }
 
-  const score = Math.round(
-    answers.reduce((total, answer) =>
-      total + Math.min(answer.trim().split(/\s+/).length / 30, 1), 0
-    ) / questions.length * 100
-  );
+  function startRecording() {
+    if (!streamRef.current) return;
+
+    setError('');
+    chunksRef.current = [];
+
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+      ? 'video/webm;codecs=vp8,opus'
+      : 'video/webm';
+
+    try {
+      const recorder = new MediaRecorder(streamRef.current, { mimeType });
+      recorderRef.current = recorder;
+
+      recorder.ondataavailable = event => {
+        if (event.data && event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType });
+        const url = URL.createObjectURL(blob);
+
+        setVideos(previous => {
+          if (previous[questionIndex]?.url) {
+            URL.revokeObjectURL(previous[questionIndex].url);
+          }
+          return {
+            ...previous,
+            [questionIndex]: { blob, url }
+          };
+        });
+      };
+
+      recorder.start();
+      setRecording(true);
+    } catch (err) {
+      setError('Recording could not start in this browser. Please try Chrome or Edge.');
+    }
+  }
+
+  function stopRecording() {
+    if (recorderRef.current?.state === 'recording') {
+      recorderRef.current.stop();
+      setRecording(false);
+    }
+  }
+
+  function retakeAnswer() {
+    setVideos(previous => {
+      if (previous[questionIndex]?.url) {
+        URL.revokeObjectURL(previous[questionIndex].url);
+      }
+      const updated = { ...previous };
+      delete updated[questionIndex];
+      return updated;
+    });
+  }
+
+  function nextQuestion() {
+    if (questionIndex < questions.length - 1) {
+      setQuestionIndex(index => index + 1);
+    } else {
+      setFinished(true);
+    }
+  }
+
+  function previousQuestion() {
+    if (questionIndex > 0) {
+      setQuestionIndex(index => index - 1);
+    }
+  }
+
+  const answeredCount = Object.keys(videos).length;
+  const currentVideo = videos[questionIndex];
+
+  const styles = {
+    page: { minHeight: '100vh', background: '#061722', color: '#f2f7fb', padding: '35px 18px', fontFamily: 'Arial, sans-serif' },
+    container: { maxWidth: 950, margin: 'auto' },
+    card: { background: '#132b3d', border: '1px solid #29465a', borderRadius: 20, padding: 28, marginTop: 25 },
+    button: { padding: '13px 22px', borderRadius: 9, border: '1px solid #52d5c2', background: '#123f43', color: 'white', fontWeight: 'bold', cursor: 'pointer', margin: '6px' },
+    primary: { padding: '14px 25px', borderRadius: 9, border: 0, background: '#20ad9c', color: '#061722', fontWeight: 'bold', cursor: 'pointer', margin: '6px' },
+    video: { width: '100%', maxHeight: 440, background: '#020b11', borderRadius: 14, objectFit: 'cover' }
+  };
 
   return (
-    <main style={{
-      minHeight: '100vh',
-      background: '#061522',
-      color: '#eef7ff',
-      padding: '40px 6%',
-      fontFamily: 'Arial, sans-serif'
-    }}>
-      <a href="/candidate/dashboard" style={{ color: '#55d6c2' }}>
-        ← Back to Candidate Dashboard
-      </a>
-
-      <div style={{ maxWidth: 850, margin: '45px auto' }}>
-        <p style={{ color: '#55d6c2', letterSpacing: 3 }}>
-          JOBCONNECT AI
+    <main style={styles.page}>
+      <div style={styles.container}>
+        <p style={{ color: '#58d9c4', letterSpacing: 4, fontWeight: 'bold' }}>JOBCONNECT AI</p>
+        <h1 style={{ fontSize: 34 }}>Video Interview Assessment</h1>
+        <p style={{ color: '#b8cbd8', lineHeight: 1.6 }}>
+          Answer each question on camera. Your video responses will help recruiters understand your communication and job readiness.
         </p>
 
-        <h1>AI Interview Assessment</h1>
-        <p style={{ color: '#b7c9d9' }}>
-          Demonstrate your communication skills and professional readiness.
-        </p>
+        <section style={styles.card}>
+          {!finished ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                <strong>Question {questionIndex + 1} of 6</strong>
+                <strong>{answeredCount}/6 recorded</strong>
+              </div>
 
-        {!completed ? (
-          <section style={{
-            background: '#11283a',
-            border: '1px solid #29465a',
-            borderRadius: 18,
-            padding: 30,
-            marginTop: 30
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <strong>Question {current + 1} of {questions.length}</strong>
-              <span>{answered}/{questions.length} answered</span>
-            </div>
+              <div style={{ background: '#29465a', height: 8, borderRadius: 10, margin: '18px 0' }}>
+                <div style={{ background: '#52d5c2', height: 8, borderRadius: 10, width: `${((questionIndex + 1) / 6) * 100}%` }} />
+              </div>
 
-            <div style={{
-              height: 7,
-              background: '#29465a',
-              borderRadius: 10,
-              margin: '18px 0 30px'
-            }}>
-              <div style={{
-                height: 7,
-                width: `${((current + 1) / questions.length) * 100}%`,
-                background: '#55d6c2',
-                borderRadius: 10
-              }} />
-            </div>
+              <h2 style={{ fontSize: 25, lineHeight: 1.4 }}>{questions[questionIndex]}</h2>
 
-            <h2 style={{ lineHeight: 1.5 }}>
-              {questions[current]}
-            </h2>
-
-            <p style={{ color: '#b7c9d9' }}>
-              Type your answer or use voice typing.
-            </p>
-
-            <textarea
-              value={answers[current]}
-              onChange={e => updateAnswer(e.target.value)}
-              placeholder="Write your answer here..."
-              rows={7}
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                padding: 16,
-                borderRadius: 10,
-                background: '#071b2a',
-                color: 'white',
-                border: '1px solid #426078',
-                fontSize: 16,
-                resize: 'vertical'
-              }}
-            />
-
-            <button onClick={startVoice} style={{
-              marginTop: 15,
-              padding: '12px 18px',
-              borderRadius: 8,
-              border: '1px solid #55d6c2',
-              background: '#123e42',
-              color: 'white',
-              cursor: 'pointer'
-            }}>
-              {listening ? 'Listening...' : '🎙 Use Microphone'}
-            </button>
-
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              gap: 12,
-              marginTop: 30
-            }}>
-              <button
-                disabled={current === 0}
-                onClick={() => setCurrent(c => c - 1)}
-                style={buttonStyle}
-              >
-                Previous
-              </button>
-
-              {current < questions.length - 1 ? (
-                <button
-                  onClick={() => setCurrent(c => c + 1)}
-                  style={primaryStyle}
-                >
-                  Next Question →
-                </button>
+              {!consent ? (
+                <div style={{ marginTop: 25, padding: 20, background: '#0a2030', borderRadius: 12 }}>
+                  <h3>Before you begin</h3>
+                  <p style={{ color: '#b8cbd8', lineHeight: 1.6 }}>
+                    Your camera and microphone will be used to record your answers. Recordings in this initial version remain in this browser session and are not yet uploaded to JobConnect.
+                  </p>
+                  <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', lineHeight: 1.5 }}>
+                    <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
+                    I agree to use my camera and microphone for this interview recording.
+                  </label>
+                  <button style={styles.primary} disabled={!consent} onClick={enableCamera}>
+                    Continue to Camera
+                  </button>
+                </div>
               ) : (
-                <button onClick={finishInterview} style={primaryStyle}>
-                  Submit Interview
-                </button>
+                <>
+                  <div style={{ marginTop: 22 }}>
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      muted
+                      playsInline
+                      style={styles.video}
+                    />
+                    <p style={{ color: '#a9bdca', fontSize: 14 }}>
+                      {cameraReady ? 'Camera ready. Position yourself clearly in the frame.' : 'Enable your camera to begin.'}
+                    </p>
+                  </div>
+
+                  {currentVideo && (
+                    <div style={{ marginTop: 20 }}>
+                      <h3 style={{ color: '#58d9c4' }}>Recorded answer</h3>
+                      <video src={currentVideo.url} controls playsInline style={styles.video} />
+                      <button style={styles.button} onClick={retakeAnswer}>Retake Answer</button>
+                    </div>
+                  )}
+
+                  {cameraReady && !currentVideo && (
+                    <div style={{ marginTop: 18 }}>
+                      {!recording ? (
+                        <button style={styles.primary} onClick={startRecording}>
+                          ● Start Video Recording
+                        </button>
+                      ) : (
+                        <button style={{ ...styles.primary, background: '#d84a4a', color: 'white' }} onClick={stopRecording}>
+                          ■ Stop Recording
+                        </button>
+                      )}
+                      <p style={{ color: '#a9bdca', fontSize: 14 }}>
+                        {recording ? 'Recording in progress. Speak clearly and look towards the camera.' : 'Press Start when you are ready to answer.'}
+                      </p>
+                    </div>
+                  )}
+                </>
               )}
-            </div>
-          </section>
-        ) : (
-          <section style={{
-            background: '#11283a',
-            borderRadius: 18,
-            padding: 30,
-            marginTop: 30
-          }}>
-            <h2>Interview Completed</h2>
-            <h1 style={{ color: '#55d6c2', fontSize: 48 }}>
-              {score}%
-            </h1>
-            <p>Answer completeness indicator</p>
-            <p>
-              Your responses have been completed. This is a preliminary
-              completeness measure, not an AI-generated hiring score.
-            </p>
-            <p>Answered questions: {answered} / {questions.length}</p>
-            <a href="/candidate/dashboard" style={{ color: '#55d6c2' }}>
-              Return to Dashboard
-            </a>
-          </section>
-        )}
+
+              {error && <p style={{ color: '#ff9b9b' }}>{error}</p>}
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', marginTop: 30 }}>
+                <button style={styles.button} disabled={questionIndex === 0 || recording} onClick={previousQuestion}>
+                  Previous
+                </button>
+                <button
+                  style={styles.primary}
+                  disabled={!currentVideo || recording}
+                  onClick={nextQuestion}
+                >
+                  {questionIndex === 5 ? 'Review Interview' : 'Next Question →'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 style={{ color: '#58d9c4' }}>Interview Review</h2>
+              <p>You have recorded {answeredCount} of 6 answers.</p>
+              {questions.map((question, index) => (
+                <div key={index} style={{ padding: 15, margin: '12px 0', background: '#0a2030', borderRadius: 10 }}>
+                  <strong>Question {index + 1}: {question}</strong>
+                  {videos[index] ? (
+                    <video src={videos[index].url} controls playsInline style={{ ...styles.video, marginTop: 12 }} />
+                  ) : (
+                    <p style={{ color: '#ffbf80' }}>Not recorded</p>
+                  )}
+                </div>
+              ))}
+              <p style={{ color: '#ffcf8a' }}>
+                Your recordings are currently stored only in this browser session. Secure upload and final submission will be enabled in the next development stage.
+              </p>
+              <button style={styles.button} onClick={() => { setFinished(false); setQuestionIndex(0); }}>
+                Back to Interview
+              </button>
+            </>
+          )}
+        </section>
+
+        <p style={{ color: '#829baa', fontSize: 13, marginTop: 25 }}>
+          JobConnect AI · Candidate-first recruitment · India
+        </p>
       </div>
     </main>
   );
 }
-
-const buttonStyle = {
-  padding: '13px 20px',
-  borderRadius: 8,
-  border: '1px solid #426078',
-  background: '#0a1e2c',
-  color: 'white',
-  cursor: 'pointer'
-};
-
-const primaryStyle = {
-  ...buttonStyle,
-  background: '#1b9e91',
-  border: 'none',
-  fontWeight: 'bold'
-};
