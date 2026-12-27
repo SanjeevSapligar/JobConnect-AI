@@ -26,6 +26,7 @@ export default function InterviewPage() {
   const [error, setError] = useState('');
   const [finished, setFinished] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [welcome, setWelcome] = useState(true);
 
   useEffect(() => {
     return () => {
@@ -63,6 +64,19 @@ export default function InterviewPage() {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     };
   }, [cameraReady, questionIndex, finished]);
+
+  function startWelcome() {
+    const welcomeMessage = 'Hello and welcome to JobConnect AI. Thank you for spending your valuable time with us and for participating in this interview. We appreciate your interest. All the very best for your AI interview. Let us begin.';
+    setWelcome(false);
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(welcomeMessage);
+      utterance.lang = 'en-IN';
+      utterance.rate = 0.9;
+      utterance.pitch = 1.05;
+      window.speechSynthesis.speak(utterance);
+    }
+  }
 
   async function enableCamera() {
     setError('');
@@ -207,6 +221,22 @@ export default function InterviewPage() {
               <p>You have recorded {recordedCount} of 6 answers.</p>
               <p>Your recordings remain in this browser session. They have not been uploaded to JobConnect.</p>
             </>
+          ) : welcome ? (
+            <div style={styles.welcomePanel}>
+              <div style={styles.avatarLarge}>
+                <FemaleInterviewer />
+              </div>
+              <p style={styles.welcomeEyebrow}>YOUR AI INTERVIEWER</p>
+              <h2 style={styles.welcomeHeading}>Welcome to JobConnect AI!</h2>
+              <p style={styles.welcomeText}>
+                Thank you for spending your valuable time with us. We appreciate your interest in JobConnect AI.
+                This is your opportunity to showcase your experience, expertise and customer-handling skills.
+              </p>
+              <p style={styles.welcomeWish}>All the very best for your AI interview!</p>
+              <button style={styles.primaryButton} onClick={startWelcome}>
+                Start Interview
+              </button>
+            </div>
           ) : (
             <>
               <div style={styles.progressRow}>
@@ -258,13 +288,32 @@ export default function InterviewPage() {
                 </div>
               ) : (
                 <>
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    style={styles.video}
-                  />
+                  <div style={styles.interviewGrid}>
+                    <div style={styles.participantPanel}>
+                      <div style={styles.panelLabel}>YOU · CANDIDATE</div>
+                      <video
+                        ref={videoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        style={styles.video}
+                      />
+                      <p style={styles.cameraStatus}>
+                        {starting ? 'Starting camera...' : cameraReady ? 'Camera and microphone ready' : 'Camera preview'}
+                      </p>
+                    </div>
+                    <div style={styles.interviewerPanel}>
+                      <div style={styles.panelLabel}>JOBCONNECT AI · INTERVIEWER</div>
+                      <div style={styles.avatarStage}>
+                        <FemaleInterviewer />
+                      </div>
+                      <div style={styles.speakingIndicator}>
+                        <span style={styles.statusDot} />
+                        AI interviewer
+                      </div>
+                      <p style={styles.interviewerCaption}>Your professional AI interviewer will ask each question aloud.</p>
+                    </div>
+                  </div>
 
                   <p style={styles.cameraStatus}>
                     {starting
@@ -342,6 +391,40 @@ export default function InterviewPage() {
   );
 }
 
+function FemaleInterviewer() {
+  return (
+    <svg viewBox="0 0 320 360" role="img" aria-label="Professional female AI interviewer avatar" style={{width:'100%',height:'100%'}}>
+      <defs>
+        <linearGradient id="avatarBg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#1e5263" />
+          <stop offset="100%" stopColor="#102b40" />
+        </linearGradient>
+        <linearGradient id="jacket" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#e8f0f3" />
+          <stop offset="100%" stopColor="#a9c3cf" />
+        </linearGradient>
+      </defs>
+      <rect width="320" height="360" rx="24" fill="url(#avatarBg)" />
+      <circle cx="160" cy="128" r="88" fill="#d8a17f" opacity=".16" />
+      <path d="M75 360c7-83 43-122 85-122s78 39 85 122" fill="#203c59" />
+      <path d="M98 119c-7-62 24-96 65-96 52 0 76 41 60 112l-12 56c-9 37-31 57-52 57-30 0-55-31-60-68z" fill="#30202a" />
+      <ellipse cx="160" cy="139" rx="58" ry="72" fill="#c98768" />
+      <path d="M102 128c-5-56 20-91 62-91 44 0 68 31 58 89-11-24-24-38-47-43-24 19-44 26-73 25z" fill="#30202a" />
+      <path d="M116 132c10-8 20-8 29-2M175 130c10-7 20-7 29 1" stroke="#4a2c2b" strokeWidth="5" strokeLinecap="round" fill="none" />
+      <ellipse cx="132" cy="145" rx="5" ry="6" fill="#2c2930" />
+      <ellipse cx="189" cy="145" rx="5" ry="6" fill="#2c2930" />
+      <path d="M160 148l-5 22 10 2" stroke="#9b5f4d" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <path d="M145 188c10 8 21 8 31 0" stroke="#8d3f45" strokeWidth="4" strokeLinecap="round" fill="none" />
+      <path d="M99 360c8-65 28-97 61-97s54 32 61 97" fill="url(#jacket)" />
+      <path d="M137 264l23 32 23-32-23-17z" fill="#ffffff" />
+      <path d="M153 296h14l10 64h-34z" fill="#1eb3a2" />
+      <circle cx="101" cy="151" r="7" fill="#d8b35d" />
+      <circle cx="219" cy="151" r="7" fill="#d8b35d" />
+      <path d="M105 108c-13 32-7 79 13 108M215 105c14 38 8 79-12 109" stroke="#30202a" strokeWidth="12" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
 const styles = {
   page: {
     minHeight: '100vh',
@@ -369,6 +452,97 @@ const styles = {
     fontSize: '18px',
     lineHeight: 1.6,
     marginBottom: '38px'
+  },
+  welcomePanel: {
+    textAlign: 'center',
+    maxWidth: '680px',
+    margin: '0 auto',
+    padding: '12px 10px 24px'
+  },
+  avatarLarge: {
+    width: '150px',
+    height: '165px',
+    margin: '0 auto 18px',
+    overflow: 'hidden',
+    borderRadius: '22px',
+    border: '1px solid #3d6577'
+  },
+  welcomeEyebrow: {
+    color: '#55d6c2',
+    letterSpacing: '3px',
+    fontSize: '12px',
+    fontWeight: 'bold'
+  },
+  welcomeHeading: {
+    fontSize: '32px',
+    margin: '12px 0'
+  },
+  welcomeText: {
+    color: '#c1d0db',
+    fontSize: '17px',
+    lineHeight: 1.7
+  },
+  welcomeWish: {
+    color: '#55d6c2',
+    fontSize: '20px',
+    fontWeight: 'bold',
+    margin: '24px 0'
+  },
+  interviewGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: '18px',
+    marginTop: '24px'
+  },
+  participantPanel: {
+    background: '#092332',
+    border: '1px solid #345064',
+    borderRadius: '16px',
+    padding: '14px',
+    minWidth: 0
+  },
+  interviewerPanel: {
+    background: '#092332',
+    border: '1px solid #345064',
+    borderRadius: '16px',
+    padding: '14px',
+    minWidth: 0,
+    textAlign: 'center'
+  },
+  panelLabel: {
+    color: '#9fb7c5',
+    fontSize: '12px',
+    letterSpacing: '1.5px',
+    fontWeight: 'bold',
+    marginBottom: '12px'
+  },
+  avatarStage: {
+    height: '300px',
+    maxWidth: '100%',
+    overflow: 'hidden',
+    borderRadius: '12px',
+    background: '#102b40'
+  },
+  speakingIndicator: {
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: '8px',
+    color: '#d8e7ed',
+    marginTop: '14px',
+    fontSize: '14px'
+  },
+  statusDot: {
+    width: '9px',
+    height: '9px',
+    borderRadius: '50%',
+    background: '#55d6c2',
+    display: 'inline-block'
+  },
+  interviewerCaption: {
+    color: '#9fb7c5',
+    fontSize: '13px',
+    lineHeight: 1.5
   },
   card: {
     background: '#132f43',
@@ -403,10 +577,10 @@ const styles = {
   video: {
     display: 'block',
     width: '100%',
-    maxWidth: '900px',
-    maxHeight: '360px',
+    maxWidth: '100%',
+    maxHeight: '300px',
     minHeight: '220px',
-    margin: '18px auto',
+    margin: '0 auto',
     background: '#02090d',
     borderRadius: '16px',
     objectFit: 'cover'
