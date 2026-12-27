@@ -27,6 +27,7 @@ export default function InterviewPage() {
   const [finished, setFinished] = useState(false);
   const [starting, setStarting] = useState(false);
   const [welcome, setWelcome] = useState(true);
+  const [aiSpeaking, setAiSpeaking] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -50,9 +51,15 @@ export default function InterviewPage() {
     const utterance = new SpeechSynthesisUtterance(questions[index]);
     utterance.lang = 'en-IN';
     utterance.rate = 0.9;
-    utterance.pitch = 1;
-    utterance.onstart = () => setError('');
-    utterance.onerror = () => setError('The question could not be played. Please press “Repeat Question”.');
+    utterance.pitch = 1.15;
+    const voices = window.speechSynthesis.getVoices();
+    const femaleVoice = voices.find(voice => /en-IN/i.test(voice.lang) && /female|woman|heera|priya|neerja/i.test(voice.name))
+      || voices.find(voice => /en-IN/i.test(voice.lang))
+      || voices.find(voice => /^en/i.test(voice.lang) && /female|woman|zira|samantha|ava|jenny/i.test(voice.name));
+    if (femaleVoice) utterance.voice = femaleVoice;
+    utterance.onstart = () => { setError(''); setAiSpeaking(true); };
+    utterance.onend = () => setAiSpeaking(false);
+    utterance.onerror = () => { setAiSpeaking(false); setError('The question could not be played. Please press “Repeat Question”.'); };
     window.speechSynthesis.speak(utterance);
   }
 
@@ -73,7 +80,15 @@ export default function InterviewPage() {
       const utterance = new SpeechSynthesisUtterance(welcomeMessage);
       utterance.lang = 'en-IN';
       utterance.rate = 0.9;
-      utterance.pitch = 1.05;
+      utterance.pitch = 1.15;
+      const voices = window.speechSynthesis.getVoices();
+      const femaleVoice = voices.find(voice => /en-IN/i.test(voice.lang) && /female|woman|heera|priya|neerja/i.test(voice.name))
+        || voices.find(voice => /en-IN/i.test(voice.lang))
+        || voices.find(voice => /^en/i.test(voice.lang) && /female|woman|zira|samantha|ava|jenny/i.test(voice.name));
+      if (femaleVoice) utterance.voice = femaleVoice;
+      utterance.onstart = () => setAiSpeaking(true);
+      utterance.onend = () => setAiSpeaking(false);
+      utterance.onerror = () => setAiSpeaking(false);
       window.speechSynthesis.speak(utterance);
     }
   }
@@ -207,6 +222,12 @@ export default function InterviewPage() {
 
   return (
     <main style={styles.page}>
+      <style>{`
+        @keyframes jobconnectLipTalk {
+          0% { transform: scaleY(0.7); }
+          100% { transform: scaleY(3.1); }
+        }
+      `}</style>
       <div style={styles.container}>
         <div style={styles.brand}>JOBCONNECT AI</div>
         <h1 style={styles.heading}>Video Interview Assessment</h1>
@@ -224,7 +245,7 @@ export default function InterviewPage() {
           ) : welcome ? (
             <div style={styles.welcomePanel}>
               <div style={styles.avatarLarge}>
-                <FemaleInterviewer />
+                <FemaleInterviewer speaking={aiSpeaking} />
               </div>
               <p style={styles.welcomeEyebrow}>YOUR AI INTERVIEWER</p>
               <h2 style={styles.welcomeHeading}>Welcome to JobConnect AI!</h2>
@@ -305,7 +326,7 @@ export default function InterviewPage() {
                     <div style={styles.interviewerPanel}>
                       <div style={styles.panelLabel}>JOBCONNECT AI · INTERVIEWER</div>
                       <div style={styles.avatarStage}>
-                        <FemaleInterviewer />
+                        <FemaleInterviewer speaking={aiSpeaking} />
                       </div>
                       <div style={styles.speakingIndicator}>
                         <span style={styles.statusDot} />
@@ -391,7 +412,7 @@ export default function InterviewPage() {
   );
 }
 
-function FemaleInterviewer() {
+function FemaleInterviewer({ speaking = false }) {
   return (
     <svg viewBox="0 0 320 360" role="img" aria-label="Professional female AI interviewer avatar" style={{width:'100%',height:'100%'}}>
       <defs>
@@ -414,7 +435,8 @@ function FemaleInterviewer() {
       <ellipse cx="132" cy="145" rx="5" ry="6" fill="#2c2930" />
       <ellipse cx="189" cy="145" rx="5" ry="6" fill="#2c2930" />
       <path d="M160 148l-5 22 10 2" stroke="#9b5f4d" strokeWidth="3" strokeLinecap="round" fill="none" />
-      <path d="M145 188c10 8 21 8 31 0" stroke="#8d3f45" strokeWidth="4" strokeLinecap="round" fill="none" />
+      <ellipse cx="160" cy="188" rx="13" ry="3.5" fill="#813b43"
+        style={{ transformOrigin: '160px 188px', animation: speaking ? 'jobconnectLipTalk 180ms ease-in-out infinite alternate' : 'none' }} />
       <path d="M99 360c8-65 28-97 61-97s54 32 61 97" fill="url(#jacket)" />
       <path d="M137 264l23 32 23-32-23-17z" fill="#ffffff" />
       <path d="M153 296h14l10 64h-34z" fill="#1eb3a2" />
