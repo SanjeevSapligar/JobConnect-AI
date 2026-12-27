@@ -414,36 +414,25 @@ export default function InterviewPage() {
 
 function FemaleInterviewer({ speaking = false }) {
   return (
-    <svg viewBox="0 0 320 360" role="img" aria-label="Professional female AI interviewer avatar" style={{width:'100%',height:'100%'}}>
-      <defs>
-        <linearGradient id="avatarBg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#1e5263" />
-          <stop offset="100%" stopColor="#102b40" />
-        </linearGradient>
-        <linearGradient id="jacket" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#e8f0f3" />
-          <stop offset="100%" stopColor="#a9c3cf" />
-        </linearGradient>
-      </defs>
-      <rect width="320" height="360" rx="24" fill="url(#avatarBg)" />
-      <circle cx="160" cy="128" r="88" fill="#d8a17f" opacity=".16" />
-      <path d="M75 360c7-83 43-122 85-122s78 39 85 122" fill="#203c59" />
-      <path d="M98 119c-7-62 24-96 65-96 52 0 76 41 60 112l-12 56c-9 37-31 57-52 57-30 0-55-31-60-68z" fill="#30202a" />
-      <ellipse cx="160" cy="139" rx="58" ry="72" fill="#c98768" />
-      <path d="M102 128c-5-56 20-91 62-91 44 0 68 31 58 89-11-24-24-38-47-43-24 19-44 26-73 25z" fill="#30202a" />
-      <path d="M116 132c10-8 20-8 29-2M175 130c10-7 20-7 29 1" stroke="#4a2c2b" strokeWidth="5" strokeLinecap="round" fill="none" />
-      <ellipse cx="132" cy="145" rx="5" ry="6" fill="#2c2930" />
-      <ellipse cx="189" cy="145" rx="5" ry="6" fill="#2c2930" />
-      <path d="M160 148l-5 22 10 2" stroke="#9b5f4d" strokeWidth="3" strokeLinecap="round" fill="none" />
-      <ellipse cx="160" cy="188" rx="13" ry="3.5" fill="#813b43"
-        style={{ transformOrigin: '160px 188px', animation: speaking ? 'jobconnectLipTalk 180ms ease-in-out infinite alternate' : 'none' }} />
-      <path d="M99 360c8-65 28-97 61-97s54 32 61 97" fill="url(#jacket)" />
-      <path d="M137 264l23 32 23-32-23-17z" fill="#ffffff" />
-      <path d="M153 296h14l10 64h-34z" fill="#1eb3a2" />
-      <circle cx="101" cy="151" r="7" fill="#d8b35d" />
-      <circle cx="219" cy="151" r="7" fill="#d8b35d" />
-      <path d="M105 108c-13 32-7 79 13 108M215 105c14 38 8 79-12 109" stroke="#30202a" strokeWidth="12" strokeLinecap="round" fill="none" />
-    </svg>
+    <div style={{position:'relative',width:'100%',height:'100%',overflow:'hidden',borderRadius:'12px',background:'#102b40'}}>
+      <img
+        src="https://www.vsquareprojects.in/assets/images/testimonial_2.png"
+        alt="Professional female AI interviewer"
+        style={{width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 28%'}}
+      />
+      <div style={{
+        position:'absolute',left:0,right:0,bottom:0,padding:'12px',
+        background:'linear-gradient(transparent, rgba(3,15,28,.88))',
+        color:'#fff',fontSize:'13px',fontWeight:'bold'
+      }}>
+        {speaking ? '● Speaking' : 'AI Interviewer'}
+      </div>
+      {speaking && <div style={{
+        position:'absolute',left:'50%',bottom:'43%',transform:'translateX(-50%)',
+        width:'34px',height:'10px',borderRadius:'50%',
+        background:'rgba(105,24,39,.72)',animation:'jobconnectLipTalk 180ms ease-in-out infinite alternate'
+      }} />}
+    </div>
   );
 }
 
