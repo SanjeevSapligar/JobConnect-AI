@@ -9,7 +9,6 @@ export default function CandidateProfile() {
     city: '',
     experience: '',
     education: '',
-    skills: '',
     preferred_role: '',
     preferred_role_other: '',
     expertise: '',
@@ -40,7 +39,6 @@ export default function CandidateProfile() {
           ['city', 'Current City'],
           ['experience', 'Work Experience (e.g. Fresher, 2 years)'],
           ['education', 'Highest Education'],
-          ['skills', 'Skills (communication, sales, customer service...)'],
           ['preferred_location', 'Preferred Job Location'],
           ['resume_link', 'Resume Link (optional)']
         ].map(([name, label]) => (
@@ -76,6 +74,20 @@ export default function CandidateProfile() {
           </select>
         </label>
 
+        {form.preferred_role === 'Other' && (
+          <label style={{display: 'grid', gap: 8}}>
+            Mention your exact job role
+            <input
+              name="preferred_role_other"
+              value={form.preferred_role_other}
+              onChange={update}
+              required
+              placeholder="Enter your exact designation"
+              style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
+            />
+          </label>
+        )}
+
         <label style={{display: 'grid', gap: 8}}>
           Area of Expertise
           <select
@@ -91,20 +103,6 @@ export default function CandidateProfile() {
             <option value="Customer Service">Customer Service</option>
           </select>
         </label>
-
-        {form.preferred_role === 'Other' && (
-          <label style={{display: 'grid', gap: 8}}>
-            Mention your exact job role
-            <input
-              name="preferred_role_other"
-              value={form.preferred_role_other}
-              onChange={update}
-              required
-              placeholder="Enter your exact designation"
-              style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
-            />
-          </label>
-        )}
 
         <button type="submit" style={{padding: 15, border: 0, borderRadius: 8, background: '#55d6c2', color: '#071522', fontWeight: 'bold'}}>
           Save Profile
