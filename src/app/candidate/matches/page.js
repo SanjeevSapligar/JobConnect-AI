@@ -8,41 +8,54 @@ const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const db = url && key ? createClient(url, key) : null;
 const panel = { background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 20 };
 const muted = { color: '#a9bdca', lineHeight: 1.55 };
+const level = { BASIC: 1, CONVERSATIONAL: 2, GOOD: 3, FLUENT: 4 };
 
-function years(value) {
+function experienceRange(value) {
   const text = String(value || '').toLowerCase();
-  if (text.includes('fresh')) return 0;
-  const match = text.match(/\d+(?:\.\d+)?/);
-  return match ? Number(match[0]) : null;
+  if (text.includes('fresh')) return { min: 0, max: 0 };
+  const nums = (text.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  if (!nums.length) return null;
+  return { min: nums[0], max: nums.length > 1 ? nums[1] : nums[0] };
 }
-function scoreJob(candidate, job) {
-  let score = 0;
-  const reasons = [];
-  const expertiseMatch = candidate.expertise && job.expertise &&
-    candidate.expertise.trim().toLowerCase() === job.expertise.trim().toLowerCase();
-  if (expertiseMatch) { score += 45; reasons.push('Your area of expertise matches'); }
-  const candidateLocation = String(candidate.preferred_location || candidate.city || '').toLowerCase();
-  const jobLocation = String(job.location || '').toLowerCase();
-  const locationMatch = candidateLocation && jobLocation &&
-    (candidateLocation.includes(jobLocation) || jobLocation.includes(candidateLocation) ||
-     jobLocation.includes('remote') || jobLocation.includes('work from home'));
-  if (locationMatch) { score += 30; reasons.push('Location preference is compatible'); }
-  const exp = years(candidate.experience);
+function locationFits(candidate, job) {
+  const preferred = String(candidate.preferred_location || candidate.city || '').trim().toLowerCase();
+  const location = String(job.location || '').trim().toLowerCase();
+  if (!preferred) return true;
+  return !!location && (preferred.includes(location) || location.includes(preferred) ||
+    /remote|work from home|anywhere/i.test(location));
+}
+function languagesFit(required = [], candidateLanguages = []) {
+  if (!Array.isArray(required) || required.length === 0) return true;
+  return required.every(req => {
+    const found = candidateLanguages.find(item => item.language?.toLowerCase() === req.language?.toLowerCase());
+    return !!found &&
+      (level[found.spoken_proficiency] || 0) >= (level[req.spoken] || 0) &&
+      (level[found.written_proficiency] || 0) >= (level[req.written] || 0);
+  });
+}
+function fitsProfile(candidate, job, candidateLanguages) {
+  const role = String(candidate.preferred_role || '').trim().toLowerCase();
+  const title = String(job.title || '').trim().toLowerCase();
+  const expertise = String(candidate.expertise || '').trim().toLowerCase();
+  const jobExpertise = String(job.expertise || '').trim().toLowerCase();
+  const roleFit = !role || role === 'other' || title.includes(role) || role.includes(title);
+  const expertiseFit = !!expertise && !!jobExpertise && expertise === jobExpertise;
+  const exp = experienceRange(candidate.experience);
   const min = Number(job.min_experience_years || 0);
-  const max = job.max_experience_years == null ? null : Number(job.max_experience_years);
-  const experienceMatch = exp !== null && exp >= min && (max === null || exp <= max);
-  if (experienceMatch) { score += 25; reasons.push('Your experience fits the job range'); }
-  return { score, reasons, expertiseMatch, locationMatch, experienceMatch };
+  const max = job.max_experience_years == null ? Infinity : Number(job.max_experience_years);
+  const experienceFit = !!exp && exp.max >= min && exp.min <= max;
+  const locationFit = locationFits(candidate, job);
+  const languageFit = languagesFit(job.required_languages || [], candidateLanguages);
+  return roleFit && expertiseFit && experienceFit && locationFit && languageFit;
 }
 
 export default function CandidateMatches() {
-  const [jobs, setJobs] = useState([]);
-  const [candidate, setCandidate] = useState(null);
-  const [applications, setApplications] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [applying, setApplying] = useState('');
+  const [applying, setApplying] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -51,21 +64,41 @@ export default function CandidateMatches() {
       try {
         const { data: { user }, error: authError } = await db.auth.getUser();
         if (authError) throw authError;
-        if (!user) throw new Error('Please sign in to view your job matches.');
-        const [{ data: candidateRow, error: candidateError }, { data: jobRows, error: jobsError }, { data: appRows, error: appsError }] = await Promise.all([
-          db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,resume_link').eq('user_id', user.id).maybeSingle(),
-          db.from('jobs').select('id,title,expertise,location,employment_type,min_experience_years,max_experience_years,salary_min,salary_max,description,required_skills,created_at').eq('status', 'ACTIVE').order('created_at', { ascending: false }),
+        if (!user) throw new Error('Please sign in to view eligible companies.');
+        const [
+          { data: candidate, error: candidateError },
+          { data: jobs, error: jobsError },
+          { data: languages, error: languagesError },
+          { data: companyRows, error: companiesError },
+          { data: applications, error: applicationsError }
+        ] = await Promise.all([
+          db.from('candidates').select('preferred_role,expertise,experience,city,preferred_location').eq('user_id', user.id).maybeSingle(),
+          db.from('jobs').select('id,employer_id,title,expertise,location,min_experience_years,max_experience_years,required_languages,created_at').eq('status', 'ACTIVE').order('created_at', { ascending: false }),
+          db.from('candidate_languages').select('language,spoken_proficiency,written_proficiency').eq('candidate_id', user.id),
+          db.rpc('get_active_employer_company_names'),
           db.from('applications').select('job_id,status').eq('candidate_id', user.id)
         ]);
         if (candidateError) throw candidateError;
         if (jobsError) throw jobsError;
-        if (appsError) throw appsError;
-        if (!live) return;
-        setCandidate(candidateRow);
-        setJobs(jobRows || []);
-        setApplications(appRows || []);
+        if (languagesError) throw languagesError;
+        if (companiesError) throw companiesError;
+        if (applicationsError) throw applicationsError;
+        if (!candidate) throw new Error('Please complete your candidate profile before viewing eligible companies.');
+        const companyByEmployer = new Map((companyRows || []).map(row => [row.employer_id, row]));
+        const appliedJobIds = new Set((applications || []).map(row => row.job_id));
+        const seenEmployers = new Set();
+        const eligible = [];
+        for (const job of jobs || []) {
+          if (seenEmployers.has(job.employer_id) || appliedJobIds.has(job.id)) continue;
+          if (!fitsProfile(candidate, job, languages || [])) continue;
+          const company = companyByEmployer.get(job.employer_id);
+          if (!company?.company_name) continue;
+          seenEmployers.add(job.employer_id);
+          eligible.push({ employerId: job.employer_id, jobId: job.id, companyName: company.company_name, logoUrl: company.logo_url || null });
+        }
+        if (live) setCompanies(eligible);
       } catch (e) {
-        if (live) setError(e.message || 'Unable to load job matches.');
+        if (live) setError(e.message || 'Unable to load eligible companies.');
       } finally {
         if (live) setLoading(false);
       }
@@ -74,53 +107,58 @@ export default function CandidateMatches() {
     return () => { live = false; };
   }, []);
 
-  const ranked = useMemo(() => jobs.map(job => ({ ...job, match: scoreJob(candidate || {}, job) }))
-    .sort((a, b) => b.match.score - a.match.score), [jobs, candidate]);
+  function toggleCompany(employerId) {
+    setSelected(current => current.includes(employerId)
+      ? current.filter(id => id !== employerId)
+      : [...current, employerId]);
+  }
 
-  async function apply(job) {
+  async function applySelected() {
     setNotice('');
-    if (!db) return;
-    setApplying(job.id);
+    if (!db || !selected.length) return;
+    setApplying(true);
     try {
       const { data: { user }, error: authError } = await db.auth.getUser();
       if (authError) throw authError;
       if (!user) throw new Error('Please sign in again.');
-      const { error } = await db.from('applications').insert({ job_id: job.id, candidate_id: user.id, status: 'APPLIED' });
-      if (error && error.code !== '23505') throw error;
-      setApplications(current => current.some(a => a.job_id === job.id) ? current : [...current, { job_id: job.id, status: 'APPLIED' }]);
-      setNotice(error?.code === '23505' ? 'You have already applied for this job.' : 'Application submitted successfully.');
+      const chosen = companies.filter(company => selected.includes(company.employerId));
+      const { error } = await db.from('applications').insert(chosen.map(company => ({
+        job_id: company.jobId, candidate_id: user.id, status: 'APPLIED'
+      })));
+      if (error) throw error;
+      setCompanies(current => current.filter(company => !selected.includes(company.employerId)));
+      setSelected([]);
+      setNotice('Your applications have been submitted to the selected companies.');
     } catch (e) {
-      setNotice('Could not submit application: ' + (e.message || 'Please try again.'));
+      setNotice('Could not submit applications: ' + (e.message || 'Please try again.'));
     } finally {
-      setApplying('');
+      setApplying(false);
     }
   }
 
   return <main style={{minHeight:'100vh',background:'#071522',color:'#eef6fa',fontFamily:'Arial,sans-serif',padding:'32px 20px'}}>
-    <div style={{maxWidth:1050,margin:'0 auto'}}>
+    <div style={{maxWidth:850,margin:'0 auto'}}>
       <a href="/candidate/dashboard" style={{color:'#55d6c2',textDecoration:'none'}}>← Back to Candidate Dashboard</a>
-      <header style={{margin:'24px 0'}}><p style={{color:'#55d6c2',letterSpacing:2}}>PERSONALISED OPPORTUNITIES</p><h1 style={{fontSize:34}}>Your Job Matches</h1><p style={muted}>Opportunities ranked using your saved expertise, preferred location and experience. Matching is transparent and based on your profile information.</p></header>
-      {!candidate && !loading && <section style={panel}><strong>Complete your candidate profile to improve your matches.</strong><p style={muted}>Add your experience, area of expertise and preferred job location.</p><a href="/candidate/profile" style={{color:'#55d6c2'}}>Complete My Profile →</a></section>}
-      {loading && <section style={panel}>Loading your matches…</section>}
+      <header style={{margin:'24px 0'}}>
+        <p style={{color:'#55d6c2',letterSpacing:2}}>PERSONALISED OPPORTUNITIES</p>
+        <h1 style={{fontSize:34}}>Companies matching your profile</h1>
+        <p style={muted}>Select one or more companies where you would like to apply. Only companies with a suitable active opportunity are shown.</p>
+      </header>
+      {loading && <section style={panel}>Finding companies that fit your profile…</section>}
       {error && <section style={{...panel,color:'#ffb5a9'}}>{error}</section>}
-      {!loading && !error && ranked.length === 0 && <section style={panel}><h2>No active vacancies yet</h2><p style={muted}>New employer vacancies will appear here when they are published.</p></section>}
-      {!loading && !error && ranked.map(job => {
-        const applied = applications.some(a => a.job_id === job.id);
-        const skills = Array.isArray(job.required_skills) ? job.required_skills : [];
-        return <article key={job.id} style={{...panel,marginBottom:16}}>
-          <div style={{display:'flex',justifyContent:'space-between',gap:16,flexWrap:'wrap'}}>
-            <div><h2 style={{margin:'0 0 8px'}}>{job.title}</h2><p style={{...muted,margin:0}}>{job.expertise} · {job.location}{job.employment_type ? ' · '+job.employment_type : ''}</p></div>
-            <div style={{minWidth:130,textAlign:'right'}}><strong style={{fontSize:24,color:'#55d6c2'}}>{job.match.score}%</strong><div style={{fontSize:12,color:'#a9bdca'}}>Profile match</div></div>
-          </div>
-          <div style={{height:7,background:'#071522',borderRadius:8,overflow:'hidden',margin:'16px 0'}}><div style={{height:'100%',width:job.match.score+'%',background:'#55d6c2'}}/></div>
-          <p style={{lineHeight:1.6}}>{job.description}</p>
-          <p style={muted}>Experience: {job.min_experience_years ?? 0}–{job.max_experience_years == null ? 'Any' : job.max_experience_years} years</p>
-          {skills.length > 0 && <p style={muted}>Skills: {skills.join(', ')}</p>}
-          <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'12px 0'}}>{job.match.reasons.map(reason => <span key={reason} style={{fontSize:12,background:'#0a3b3b',color:'#80e4d6',padding:'6px 9px',borderRadius:20}}>{reason}</span>)}</div>
-          <button disabled={applied || applying === job.id} onClick={() => apply(job)} style={{padding:'12px 18px',border:0,borderRadius:8,background:applied?'#345064':'#1b9e91',color:'#fff',fontWeight:'bold',cursor:applied?'default':'pointer'}}>{applied ? 'Applied' : applying === job.id ? 'Submitting…' : 'Apply Now'}</button>
-        </article>;
-      })}
-      {notice && <p role="status" style={{...panel,color:'#55d6c2'}}>{notice}</p>}
+      {!loading && !error && companies.length === 0 && <section style={panel}>
+        <h2>No matching companies right now</h2>
+        <p style={muted}>We'll show a company here when an active opportunity matches your role, expertise, experience, location and declared language proficiency.</p>
+      </section>}
+      {!loading && !error && companies.map(company => <label key={company.employerId} style={{...panel,display:'flex',alignItems:'center',gap:14,marginBottom:12,cursor:'pointer'}}>
+        <input type="checkbox" checked={selected.includes(company.employerId)} onChange={() => toggleCompany(company.employerId)} style={{width:20,height:20,accentColor:'#55d6c2'}} />
+        {company.logoUrl && <img src={company.logoUrl} alt="" style={{width:44,height:44,objectFit:'contain',borderRadius:8,background:'#fff'}} />}
+        <span style={{fontSize:18,fontWeight:700}}>{company.companyName}</span>
+      </label>)}
+      {!loading && !error && companies.length > 0 && <button disabled={!selected.length || applying} onClick={applySelected} style={{padding:'13px 20px',border:0,borderRadius:9,background:selected.length?'#1b9e91':'#345064',color:'#fff',fontWeight:'bold',fontSize:15,cursor:selected.length?'pointer':'not-allowed'}}>
+        {applying ? 'Submitting…' : 'Apply to selected companies'}
+      </button>}
+      {notice && <p role="status" style={{...panel,color:'#55d6c2',marginTop:16}}>{notice}</p>}
       <footer style={{marginTop:30,color:'#829baa',fontSize:13}}>JobConnect AI · Candidate-first recruitment · India</footer>
     </div>
   </main>;
