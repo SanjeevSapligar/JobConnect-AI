@@ -63,15 +63,27 @@ export default function TranscriptionPrototypePage() {
       }
       await context.close();
 
-      if (audio.length / targetRate > 90) {
-        throw new Error('For this first prototype, please use an audio clip of 90 seconds or less.');
+      const durationSeconds = audio.length / targetRate;
+      if (durationSeconds > 600) {
+        throw new Error('Please use a recording of 10 minutes or less.');
       }
-      setStatus('Transcribing on your device. Please keep this tab open…');
+      const segmentSeconds = 85;
+      const segmentSamples = segmentSeconds * targetRate;
+      const totalSegments = Math.ceil(audio.length / segmentSamples);
+      const transcriptParts = [];
       const options = { sampling_rate: targetRate, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 };
       if (language !== 'auto') options.language = language;
-      const result = await transcriberRef.current(audio, options);
-      setTranscript((result?.text || '').trim() || 'No transcript was returned. Please try a clearer recording.');
-      setStatus('Transcription finished. Please compare the text with what was actually spoken.');
+      for (let index = 0; index < totalSegments; index++) {
+        const start = index * segmentSamples;
+        const end = Math.min(start + segmentSamples, audio.length);
+        const segment = audio.slice(start, end);
+        setStatus(`Transcribing segment ${index + 1} of ${totalSegments} locally… Please keep this tab open.`);
+        const result = await transcriberRef.current(segment, options);
+        const text = (result?.text || '').trim();
+        if (text) transcriptParts.push(text);
+      }
+      setTranscript(transcriptParts.join('\\n\\n') || 'No transcript was returned. Please try a clearer recording.');
+      setStatus(`Transcription finished. Processed ${totalSegments} segment(s). Please compare the text with what was actually spoken.`);
     } catch (error) {
       setStatus('Could not transcribe this clip: ' + (error?.message || 'Unknown error'));
     } finally {
@@ -90,8 +102,8 @@ export default function TranscriptionPrototypePage() {
         <h1 style={{ fontSize: 32 }}>Local speech-to-text test</h1>
         <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>This prototype uses an open-source Whisper model in your browser. Your selected audio is processed on this device and is not uploaded to JobConnect or sent to a paid AI API. The model files are downloaded from Hugging Face the first time and cached by the browser.</p>
         <section style={panel}>
-          <label style={{ display: 'block', fontWeight: 700, marginBottom: 9 }}>Choose an audio clip (90 seconds maximum)</label>
-          <input type="file" accept="audio/*" onChange={event => { setFile(event.target.files?.[0] || null); setTranscript(''); setStatus('Audio selected. Ready to test.'); }} style={{ display: 'block', maxWidth: '100%', marginBottom: 18 }} />
+          <label style={{ display: 'block', fontWeight: 700, marginBottom: 9 }}>Choose an audio clip (10 minutes maximum)</label>
+          <input type="file" accept="audio/*" onChange={event => { setFile(event.target.files?.[0] || null); setTranscript(''); setStatus('Audio selected. Ready to test (up to 10 minutes).'); }} style={{ display: 'block', maxWidth: '100%', marginBottom: 18 }} />
           <label style={{ display: 'block', fontWeight: 700, marginBottom: 8 }}>Spoken language</label>
           <select value={language} onChange={event => setLanguage(event.target.value)} style={{ padding: 10, borderRadius: 8, marginBottom: 18, background: '#071522', color: '#eef6fa', border: '1px solid #456174' }}>
             <option value="auto">Auto detect (recommended for first test)</option>
