@@ -10,7 +10,7 @@ create table if not exists public.jobs (
   salary_min numeric(12,2),
   salary_max numeric(12,2),
   description text not null,
-  required_skills text[] not null default '{}',
+  required_skills jsonb not null default '[]'::jsonb,
   status text not null default 'DRAFT' check (status in ('DRAFT', 'ACTIVE', 'CLOSED')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
