@@ -11,6 +11,7 @@ export default function CandidateProfile() {
     education: '',
     skills: '',
     preferred_role: '',
+    preferred_role_other: '',
     preferred_location: '',
     resume_link: ''
   });
@@ -77,6 +78,20 @@ export default function CandidateProfile() {
             <option value="Other">Other</option>
           </select>
         </label>
+
+        {form.preferred_role === 'Other' && (
+          <label style={{display: 'grid', gap: 8}}>
+            Mention your exact job role
+            <input
+              name="preferred_role_other"
+              value={form.preferred_role_other}
+              onChange={update}
+              required
+              placeholder="Enter your exact designation"
+              style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
+            />
+          </label>
+        )}
 
         <button type="submit" style={{padding: 15, border: 0, borderRadius: 8, background: '#55d6c2', color: '#071522', fontWeight: 'bold'}}>
           Save Profile
