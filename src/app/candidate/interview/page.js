@@ -270,6 +270,7 @@ export default function InterviewPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [started, setStarted] = useState(false);
+  const [questionPromptVisible, setQuestionPromptVisible] = useState(false);
   const [remaining, setRemaining] = useState(LIMIT_SECONDS);
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -411,6 +412,7 @@ export default function InterviewPage() {
   }
 
   async function speakQuestion(index = questionIndex) {
+    setQuestionPromptVisible(true);
     speakText(questions[index]);
   }
 
@@ -484,6 +486,7 @@ export default function InterviewPage() {
             setInterviewLanguage(nextLanguage);
             const nextQuestions = getLocalizedQuestions(candidate.role, candidate.expertise, nextLanguage);
             setQuestionIndex(next);
+            setQuestionPromptVisible(true);
             speakText('Thank you. Next question.', () => speakText(nextQuestions[next], () => setTimeout(() => startRecording(next, true), 500)));
           } else {
             autoModeRef.current = false;
@@ -572,6 +575,8 @@ export default function InterviewPage() {
     setInterviewLanguage('english');
     setVideos({});
     setQuestionIndex(0);
+    setQuestionPromptVisible(false);
+    setStarted(true);
 
     const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
     const candidateName = (candidate.name || '').trim();
@@ -611,9 +616,10 @@ export default function InterviewPage() {
         autoModeRef.current = true;
         recognition.stop();
         setNotice('Confirmation received. Starting your interview…');
-        speakText('Great. Let us begin.', () =>
-          speakText(questions[0], () => window.setTimeout(() => startRecording(0, true), 500))
-        );
+        speakText('Great. Let us begin.', () => {
+          setQuestionPromptVisible(true);
+          speakText(questions[0], () => window.setTimeout(() => startRecording(0, true), 500));
+        });
       }
     };
 
@@ -774,7 +780,7 @@ export default function InterviewPage() {
                     <div style={{ textAlign: 'right' }}><span style={{ color: '#a9bdca', fontSize: 12 }}>TIME REMAINING</span><div style={{ color: remaining < 120 ? '#ffad9e' : '#55d6c2', fontSize: 28, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{formatTime(remaining)}</div></div>
                   </div>
                   <div style={{ height: 8, background: '#071522', borderRadius: 10, overflow: 'hidden', margin: '16px 0 22px' }}><div style={{ width: ((questionIndex + 1) / questions.length * 100) + '%', height: '100%', background: '#55d6c2' }} /></div>
-                  <h2 style={{ fontSize: 23, lineHeight: 1.5 }}>{questions[questionIndex]}</h2>
+                  {questionPromptVisible && <h2 style={{ fontSize: 23, lineHeight: 1.5 }}>{questions[questionIndex]}</h2>}
                   <button onClick={startHandsFreeInterview} disabled={!cameraReady || started || remaining === 0} style={{ ...button, background: '#1b9e91', color: 'white', margin: '4px 0 18px' }}>🎙 Start hands-free interview</button>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 16 }}>
                     <div style={{ background: '#071522', borderRadius: 12, padding: 12 }}>
