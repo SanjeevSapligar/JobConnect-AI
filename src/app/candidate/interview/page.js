@@ -76,20 +76,20 @@ function formatTime(total) {
 }
 
 function isQuestionRepeatRequest(transcript = '') {
-  const text = transcript.toLowerCase().replace(/[’']/g, '').replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').replace(/\\s+/g, ' ').trim();
+  const text = transcript.toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!text) return false;
   const requests = [
-    /\\b(can you|could you|would you|please) (repeat|say|tell) (that|it|the question|the last question)?\\b/,
-    /\\b(repeat|say) (that|it|the question|the last question) (again|once more)?\\b/,
-    /\\b(come again|say that again|one more time|once again|repeat the question)\\b/,
-    /\\b(i didnt understand|i did not understand|i dont understand|i do not understand|i couldnt understand|i could not understand)\\b/,
-    /\\b(i didnt catch|i did not catch|i couldnt catch|i could not catch|i missed that|i missed the question)\\b/,
-    /\\b(not clear|not sure what you mean|what do you mean|can you explain|please explain|clarify the question)\\b/,
-    /\\b(pardon me|pardon|what was that|could you clarify|please clarify)\\b/,
-    /\\b(ek baar phir|ek bar phir|dobara bol|phir se bol|question repeat|sawal repeat|sawaal repeat)\\b/,
-    /\\b(samajh nahi aaya|samajh nahin aaya|mujhe samajh nahi|clear nahi hua|clear nahin hua)\\b/,
-    /\\b(kya aap repeat|please dobara|ek baar aur|phir se bata)\\b/,
-    /\\b(repeat kar|repeat kijiye|repeat kariye|samjha sakte)\\b/
+    /\b(can you|could you|would you|please) (repeat|say|tell) (that|it|the question|the last question)?\b/,
+    /\b(repeat|say) (that|it|the question|the last question) (again|once more)?\b/,
+    /\b(come again|say that again|one more time|once again|repeat the question)\b/,
+    /\b(i didnt understand|i did not understand|i dont understand|i do not understand|i couldnt understand|i could not understand)\b/,
+    /\b(i didnt catch|i did not catch|i couldnt catch|i could not catch|i missed that|i missed the question)\b/,
+    /\b(not clear|not sure what you mean|what do you mean|can you explain|please explain|clarify the question)\b/,
+    /\b(pardon me|pardon|what was that|could you clarify|please clarify)\b/,
+    /\b(ek baar phir|ek bar phir|dobara bol|phir se bol|question repeat|sawal repeat|sawaal repeat)\b/,
+    /\b(samajh nahi aaya|samajh nahin aaya|mujhe samajh nahi|clear nahi hua|clear nahin hua)\b/,
+    /\b(kya aap repeat|please dobara|ek baar aur|phir se bata)\b/,
+    /\b(repeat kar|repeat kijiye|repeat kariye|samjha sakte)\b/
   ];
   if (requests.some(pattern => pattern.test(text))) return true;
   const words = text.split(' ');
