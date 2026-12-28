@@ -1,6 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const db = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
 export default function CandidateProfile() {
   const [form, setForm] = useState({
@@ -15,16 +20,85 @@ export default function CandidateProfile() {
     preferred_location: '',
     resume_link: ''
   });
-
   const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadProfile() {
+      if (!db) return;
+      const { data: { user }, error: authError } = await db.auth.getUser();
+      if (authError || !user) {
+        if (active) setMessage('Please sign in to edit your candidate profile.');
+        return;
+      }
+      const [{ data: profile }, { data: candidate, error }] = await Promise.all([
+        db.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
+        db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,resume_link').eq('user_id', user.id).maybeSingle()
+      ]);
+      if (!active) return;
+      if (error) {
+        setMessage('Could not load your saved profile: ' + error.message);
+        return;
+      }
+      setForm(current => ({
+        ...current,
+        full_name: profile?.full_name || user.user_metadata?.full_name || '',
+        phone: candidate?.phone || '',
+        city: candidate?.city || '',
+        experience: candidate?.experience || '',
+        education: candidate?.education || '',
+        preferred_role: candidate?.preferred_role || user.user_metadata?.preferred_role || '',
+        expertise: candidate?.expertise || '',
+        preferred_location: candidate?.preferred_location || '',
+        resume_link: candidate?.resume_link || ''
+      }));
+    }
+    loadProfile();
+    return () => { active = false; };
+  }, []);
 
   function update(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
-    setMessage('Profile details captured. Database saving will be connected next.');
+    setMessage('');
+    if (!db) {
+      setMessage('Supabase connection is not configured. Please check the Vercel environment variables.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data: { user }, error: authError } = await db.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error('Please sign in again to save your profile.');
+
+      const { error: profileError } = await db.from('profiles')
+        .update({ full_name: form.full_name })
+        .eq('id', user.id);
+      if (profileError) throw profileError;
+
+      const { error: candidateError } = await db.from('candidates').upsert({
+        user_id: user.id,
+        phone: form.phone,
+        city: form.city,
+        experience: form.experience,
+        education: form.education,
+        preferred_role: form.preferred_role === 'Other' ? form.preferred_role_other : form.preferred_role,
+        expertise: form.expertise,
+        preferred_location: form.preferred_location,
+        resume_link: form.resume_link || null
+      }, { onConflict: 'user_id' });
+      if (candidateError) throw candidateError;
+
+      setMessage('Your profile has been saved successfully.');
+    } catch (error) {
+      setMessage('Could not save profile: ' + (error.message || 'Please try again.'));
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -56,13 +130,8 @@ export default function CandidateProfile() {
 
         <label style={{display: 'grid', gap: 8}}>
           Preferred Job Role
-          <select
-            name="preferred_role"
-            value={form.preferred_role}
-            onChange={update}
-            required
-            style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
-          >
+          <select name="preferred_role" value={form.preferred_role} onChange={update} required
+            style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}>
             <option value="">Select a job role</option>
             <option value="Quality Analyst">Quality Analyst</option>
             <option value="Trainer">Trainer</option>
@@ -77,26 +146,16 @@ export default function CandidateProfile() {
         {form.preferred_role === 'Other' && (
           <label style={{display: 'grid', gap: 8}}>
             Mention your exact job role
-            <input
-              name="preferred_role_other"
-              value={form.preferred_role_other}
-              onChange={update}
-              required
+            <input name="preferred_role_other" value={form.preferred_role_other} onChange={update} required
               placeholder="Enter your exact designation"
-              style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
-            />
+              style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}} />
           </label>
         )}
 
         <label style={{display: 'grid', gap: 8}}>
           Area of Expertise
-          <select
-            name="expertise"
-            value={form.expertise}
-            onChange={update}
-            required
-            style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
-          >
+          <select name="expertise" value={form.expertise} onChange={update} required
+            style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}>
             <option value="">Select your area of expertise</option>
             <option value="Collections">Collections</option>
             <option value="Sales">Sales</option>
@@ -104,12 +163,13 @@ export default function CandidateProfile() {
           </select>
         </label>
 
-        <button type="submit" style={{padding: 15, border: 0, borderRadius: 8, background: '#55d6c2', color: '#071522', fontWeight: 'bold'}}>
-          Save Profile
+        <button type="submit" disabled={saving}
+          style={{padding: 15, border: 0, borderRadius: 8, background: '#55d6c2', color: '#071522', fontWeight: 'bold', opacity: saving ? 0.7 : 1}}>
+          {saving ? 'Saving...' : 'Save Profile'}
         </button>
       </form>
 
-      {message && <p style={{color: '#55d6c2'}}>{message}</p>}
+      {message && <p role="status" style={{color: '#55d6c2'}}>{message}</p>}
     </main>
   );
 }
