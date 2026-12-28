@@ -15,7 +15,8 @@ const questionSets = {
     'What questions would you ask to understand a customer\'s actual need before offering a solution?',
     'Tell us about a time you handled a difficult customer or solved a service problem.',
     'How do you make sure you give accurate information while keeping the conversation clear and professional?',
-    'Why are you a good fit for this Advisor role, and what would you like to learn next?'
+    'Why are you a good fit for this Advisor role, and what would you like to learn next?',
+    'Please answer this question in English: describe your strengths and explain how you would communicate with a customer.'
   ],
   sales: [
     'Please introduce yourself and describe your sales or lead-generation experience.',
@@ -23,7 +24,8 @@ const questionSets = {
     'A prospect says the product is too expensive. How would you respond?',
     'How do you identify customer needs before recommending a product or service?',
     'Tell us about a target or goal you worked towards and how you approached it.',
-    'How would you follow up with a lead without making the customer feel pressured?'
+    'How would you follow up with a lead without making the customer feel pressured?',
+    'Please answer this question in English: explain how you would convince a hesitant customer about a suitable product.'
   ],
   collections: [
     'Please introduce yourself and describe your collections or payment follow-up experience.',
@@ -31,7 +33,8 @@ const questionSets = {
     'A customer becomes angry during a payment reminder. How would you manage the call?',
     'How do you balance recovery targets with respectful and compliant customer treatment?',
     'What steps would you take to verify the account and understand the reason for non-payment?',
-    'Describe how you would plan follow-ups and maintain accurate call notes.'
+    'Describe how you would plan follow-ups and maintain accurate call notes.',
+    'Please answer this question in English: explain how you would discuss a pending payment professionally.'
   ],
   leadership: [
     'Please introduce yourself and summarise your team or operational leadership experience.',
@@ -39,7 +42,8 @@ const questionSets = {
     'How do you balance customer experience, productivity and compliance targets?',
     'Describe a process improvement you introduced or would like to introduce.',
     'How would you handle a disagreement between two team members?',
-    'What would your first 30 days in this role focus on?'
+    'What would your first 30 days in this role focus on?',
+    'Please answer this question in English: describe your leadership approach and how you communicate expectations.'
   ],
   quality: [
     'Please introduce yourself and describe your quality, training or process experience.',
@@ -47,7 +51,8 @@ const questionSets = {
     'An advisor disagrees with your audit finding. How would you handle the calibration?',
     'How would you identify the root cause behind repeated fatal errors?',
     'How would you convert quality observations into an effective coaching plan?',
-    'Which metrics would you use to measure sustainable improvement?'
+    'Which metrics would you use to measure sustainable improvement?',
+    'Please answer this question in English: explain how you would give constructive feedback to an advisor.'
   ],
   general: [
     'Please introduce yourself and describe your relevant work experience.',
@@ -55,7 +60,8 @@ const questionSets = {
     'Tell us about a challenging situation and how you handled it.',
     'How do you organise your work when you have multiple priorities?',
     'What are your strongest work-related skills, and what are you working to improve?',
-    'Why should an employer consider you for this opportunity?'
+    'Why should an employer consider you for this opportunity?',
+    'Please answer this question in English: introduce your strengths and explain why you are suitable for this role.'
   ]
 };
 
@@ -197,6 +203,18 @@ function getLocalizedQuestions(role, expertise, language) {
   return translatedQuestionSets[category][language] || questionSets[category];
 }
 
+function detectResponseLanguage(transcript = '') {
+  const text = transcript.toLowerCase();
+  if (!text.trim()) return 'unknown';
+  const devanagari = (text.match(/[\\u0900-\\u097f]/g) || []).length;
+  const latin = (text.match(/[a-z]/g) || []).length;
+  const mixedWords = (text.match(/\\b(mera|meri|mujhe|aap|hum|hain|hai|nahi|nahin|kyunki|kaise|karna|karenge|batayiye|samajh|achha|theek|bahut|aur|lekin|toh|agar|kya)\\b/g) || []).length;
+  if (devanagari > 0 && latin > 0) return 'hinglish';
+  if (devanagari > latin * 0.35) return 'hindi';
+  if (mixedWords >= 2) return 'hinglish';
+  return latin > 0 ? 'english' : 'unknown';
+}
+
 function formatTime(total) {
   const minutes = Math.floor(total / 60).toString().padStart(2, '0');
   const seconds = (total % 60).toString().padStart(2, '0');
@@ -236,6 +254,9 @@ export default function InterviewPage() {
   const audioContextRef = useRef(null);
   const answerRecognitionRef = useRef(null);
   const repeatRequestedRef = useRef(false);
+  const transcriptsRef = useRef({});
+  const detectedLanguageRef = useRef('english');
+  const englishSampleRef = useRef('');
 
   const [candidate, setCandidate] = useState({ role: '', expertise: '' });
   const [interviewLanguage, setInterviewLanguage] = useState('english');
@@ -456,8 +477,12 @@ export default function InterviewPage() {
         setTimeout(() => {
           if (index < questions.length - 1 && remaining > 0) {
             const next = index + 1;
+            const detected = detectedLanguageRef.current;
+            const nextLanguage = detected === 'hindi' || detected === 'hinglish' ? detected : 'english';
+            setInterviewLanguage(nextLanguage);
+            const nextQuestions = getLocalizedQuestions(candidate.role, candidate.expertise, nextLanguage);
             setQuestionIndex(next);
-            speakText('Thank you. Next question.', () => speakText(questions[next], () => setTimeout(() => startRecording(next, true), 500)));
+            speakText('Thank you. Next question.', () => speakText(nextQuestions[next], () => setTimeout(() => startRecording(next, true), 500)));
           } else {
             autoModeRef.current = false;
             speakText('Thank you. The interview is complete. Submitting your answers.', () => setTimeout(() => submitInterview(), 500));
@@ -475,7 +500,7 @@ export default function InterviewPage() {
       if (Recognition) {
         try {
           const answerRecognition = new Recognition();
-          answerRecognition.lang = interviewLanguage === 'english' ? 'en-IN' : 'hi-IN';
+          answerRecognition.lang = 'hi-IN';
           answerRecognition.continuous = true;
           answerRecognition.interimResults = true;
           answerRecognition.onresult = event => {
@@ -483,6 +508,13 @@ export default function InterviewPage() {
             let heard = '';
             for (let i = event.resultIndex; i < event.results.length; i++) {
               heard += event.results[i][0].transcript + ' ';
+            }
+            const finalText = Array.from(event.results).filter(result => result.isFinal).map(result => result[0].transcript).join(' ').trim();
+            if (finalText) {
+              transcriptsRef.current[index] = (transcriptsRef.current[index] || '') + ' ' + finalText;
+              const detected = detectResponseLanguage(transcriptsRef.current[index]);
+              if (detected !== 'unknown') detectedLanguageRef.current = detected;
+              if (index === questions.length - 1) englishSampleRef.current = transcriptsRef.current[index];
             }
             if (event.results[event.results.length - 1]?.isFinal && isQuestionRepeatRequest(heard)) {
               repeatRequestedRef.current = true;
@@ -532,21 +564,20 @@ export default function InterviewPage() {
 
     autoModeRef.current = true;
     videosRef.current = {};
+    transcriptsRef.current = {};
+    englishSampleRef.current = '';
+    detectedLanguageRef.current = 'english';
+    setInterviewLanguage('english');
     setVideos({});
     setQuestionIndex(0);
 
     const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
     const candidateName = (candidate.name || '').trim();
     const personalGreeting = candidateName ? candidateName + ', welcome to JobConnect AI. ' : 'Welcome to JobConnect AI. ';
-    const briefings = {
-      english: personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask you six role-related questions. Please answer naturally and clearly. I will move to the next question after you finish speaking. Are you ready to begin? Please say yes.',
-      hindi: personalGreeting + 'मैं आपकी वर्चुअल इंटरव्यूअर हूँ। आपकी चुनी हुई भूमिका के अनुसार मैं आपसे छह सवाल पूछूँगी। कृपया सहजता और स्पष्टता से जवाब दें। आपका जवाब पूरा होने पर मैं अगला सवाल पूछूँगी। क्या आप शुरू करने के लिए तैयार हैं? कृपया हाँ कहें।',
-      hinglish: personalGreeting + 'Main aapki virtual interviewer hoon. Aapki selected role ke hisaab se main aapse six questions poochhungi. Please naturally aur clearly answer dijiye. Aapka answer complete hone par main next question poochhungi. Kya aap ready hain? Please haan kahiye.'
-    };
-    const briefing = briefings[interviewLanguage];
+    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask role-related questions. You may answer naturally in English, Hindi or a mix of both. I will adapt as we talk. One question near the end will ask you to respond in English so recruiters can understand your English communication level. Are you ready to begin? Please say yes or haan.';
 
     const recognition = new Recognition();
-    recognition.lang = interviewLanguage === 'english' ? 'en-IN' : 'hi-IN';
+    recognition.lang = 'hi-IN';
     recognition.continuous = true;
     recognition.interimResults = true;
     let accepted = false;
@@ -572,7 +603,7 @@ export default function InterviewPage() {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         words += event.results[i][0].transcript + ' ';
       }
-      if (/(^|\\s)(yes|yeah|yep|ready|sure|okay|ok)(\\s|$)/i.test(words.trim())) {
+      if (/(^|\\s)(yes|yeah|yep|ready|sure|okay|ok|haan|han|ji)(\\s|$)/i.test(words.trim())) {
         accepted = true;
         autoModeRef.current = true;
         recognition.stop();
@@ -655,18 +686,18 @@ export default function InterviewPage() {
           contentType: 'video/webm', upsert: false
         });
         if (uploadError) throw uploadError;
-        paths.push({ question_number: Number(index) + 1, question: questions[Number(index)], path });
+        paths.push({ question_number: Number(index) + 1, question: questions[Number(index)], path, transcript: transcriptsRef.current[index] || '' });
       }
       const elapsed = LIMIT_SECONDS - remaining;
       const { error: insertError } = await db.from('interview_sessions').insert({
         id, candidate_id: user.id, preferred_role: candidate.role || null,
-        expertise: candidate.expertise || null, interview_language: interviewLanguage, duration_seconds: elapsed,
+        expertise: candidate.expertise || null, interview_language: detectedLanguageRef.current, duration_seconds: elapsed,
         recording_paths: paths, status: 'SUBMITTED', evaluation_status: 'PENDING'
       });
       if (insertError) throw insertError;
       setSessionId(id);
       setSubmitted(true);
-      setNotice('Your video interview has been submitted successfully. Your recording is stored privately. Evaluation is pending.');
+      setNotice('Your video interview has been submitted successfully. Your recording and available speech transcript are stored privately. Recruiter evaluation is pending.');
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
       setCameraReady(false);
@@ -717,13 +748,7 @@ export default function InterviewPage() {
               {!cameraReady ? (
                 <div style={{ maxWidth: 700, margin: '0 auto' }}>
                   <h2>Before you begin</h2>
-                  <label style={{ display: 'block', margin: '18px 0 8px', fontWeight: 700 }}>Interview language</label>
-                  <select value={interviewLanguage} onChange={e => setInterviewLanguage(e.target.value)} style={{ width: '100%', maxWidth: 360, padding: 12, borderRadius: 8, background: '#071522', color: '#eef6fa', border: '1px solid #456174' }}>
-                    <option value="english">English</option>
-                    <option value="hindi">हिन्दी (Hindi)</option>
-                    <option value="hinglish">Hinglish</option>
-                  </select>
-                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>Choose the language you are most comfortable speaking. The interviewer questions and voice recognition will use your selection.</p>
+                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>Speak naturally in English, Hindi or Hinglish. The interviewer will adapt to your responses. A short English response near the end helps recruiters understand your English communication level.</p>
                   <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>Please allow camera and microphone access. You will record a short video answer for each question. You may review and re-record an answer before submitting.</p>
                   <ul style={{ color: '#a9bdca', lineHeight: 1.8 }}>
                     <li>Maximum interview time: 15 minutes.</li>
