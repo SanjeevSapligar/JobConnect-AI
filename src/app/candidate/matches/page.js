@@ -55,7 +55,7 @@ export default function CandidateMatches() {
         const [{ data: candidateRow, error: candidateError }, { data: jobRows, error: jobsError }, { data: appRows, error: appsError }] = await Promise.all([
           db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,resume_link').eq('user_id', user.id).maybeSingle(),
           db.from('jobs').select('id,title,expertise,location,employment_type,min_experience_years,max_experience_years,salary_min,salary_max,description,required_skills,created_at').eq('status', 'ACTIVE').order('created_at', { ascending: false }),
-          db.from('job_applications').select('job_id,status').eq('candidate_id', user.id)
+          db.from('applications').select('job_id,status').eq('candidate_id', user.id)
         ]);
         if (candidateError) throw candidateError;
         if (jobsError) throw jobsError;
@@ -85,7 +85,7 @@ export default function CandidateMatches() {
       const { data: { user }, error: authError } = await db.auth.getUser();
       if (authError) throw authError;
       if (!user) throw new Error('Please sign in again.');
-      const { error } = await db.from('job_applications').insert({ job_id: job.id, candidate_id: user.id });
+      const { error } = await db.from('applications').insert({ job_id: job.id, candidate_id: user.id, status: 'APPLIED' });
       if (error && error.code !== '23505') throw error;
       setApplications(current => current.some(a => a.job_id === job.id) ? current : [...current, { job_id: job.id, status: 'APPLIED' }]);
       setNotice(error?.code === '23505' ? 'You have already applied for this job.' : 'Application submitted successfully.');
