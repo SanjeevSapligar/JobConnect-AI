@@ -604,7 +604,8 @@ export default function InterviewPage() {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         words += event.results[i][0].transcript + ' ';
       }
-      if (/(^|\\s)(yes|yeah|yep|ready|sure|okay|ok|haan|han|ji)(\\s|$)/i.test(words.trim())) {
+      const confirmation = words.trim().toLowerCase();
+      if (/\\b(yes|yeah|yep|ready|sure|okay|ok|haan|han|ji)\\b/i.test(confirmation) || /हाँ|हां|जी/.test(confirmation)) {
         accepted = true;
         autoModeRef.current = true;
         recognition.stop();
