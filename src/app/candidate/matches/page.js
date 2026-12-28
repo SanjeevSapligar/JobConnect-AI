@@ -8,7 +8,6 @@ const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const db = url && key ? createClient(url, key) : null;
 const panel = { background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 20 };
 const muted = { color: '#a9bdca', lineHeight: 1.55 };
-const level = { BASIC: 1, CONVERSATIONAL: 2, GOOD: 3, FLUENT: 4 };
 
 function experienceRange(value) {
   const text = String(value || '').toLowerCase();
@@ -24,14 +23,11 @@ function locationFits(candidate, job) {
   return !!location && (preferred.includes(location) || location.includes(preferred) ||
     /remote|work from home|anywhere/i.test(location));
 }
-function languagesFit(required = [], candidateLanguages = []) {
-  if (!Array.isArray(required) || required.length === 0) return true;
-  return required.every(req => {
-    const found = candidateLanguages.find(item => item.language?.toLowerCase() === req.language?.toLowerCase());
-    return !!found &&
-      (level[found.spoken_proficiency] || 0) >= (level[req.spoken] || 0) &&
-      (level[found.written_proficiency] || 0) >= (level[req.written] || 0);
-  });
+function languagesFit() {
+  // Candidate-declared language levels are informational only.
+  // Do not exclude candidates on self-reported proficiency; language suitability
+  // must be assessed through the AI interview and recruiter review.
+  return true;
 }
 function normalizeExpertise(value) {
   const key = String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
