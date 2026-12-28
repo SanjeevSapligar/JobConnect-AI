@@ -396,13 +396,22 @@ export default function InterviewPage() {
     <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', padding: '30px 18px', fontFamily: 'Arial,sans-serif' }}>
       <style jsx>{`
         .jc-interviewer-avatar{position:relative;width:100%;max-width:280px;height:260px;overflow:hidden;border-radius:18px;background:#102638;border:1px solid #29475b;box-shadow:0 12px 30px rgba(0,0,0,.25)}
-        .jc-interviewer-avatar img{width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block}
+        .jc-interviewer-avatar img{width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block;transform-origin:50% 45%;animation:jc-head-idle 6s ease-in-out infinite}
+        .jc-eye-blink{position:absolute;z-index:2;top:43%;width:12%;height:2.8%;border-radius:0 0 50% 50%;background:#d9b9a7;opacity:0;transform:scaleY(0);transform-origin:top}
+        .jc-eye-left{left:34%}
+        .jc-eye-right{right:34%}
+        .jc-interviewer-avatar:not(.is-speaking) .jc-eye-blink{animation:jc-natural-blink 5.8s infinite}
+        .jc-interviewer-avatar.is-speaking .jc-eye-blink{animation:jc-natural-blink 4.8s infinite}
+        .jc-face-smile{position:absolute;z-index:2;left:43%;top:75%;width:14%;height:2.5%;border-bottom:2px solid rgba(255,238,231,.85);border-radius:0 0 50% 50%;opacity:.35;animation:jc-smile-idle 7s ease-in-out infinite}
         .jc-interviewer-avatar:before{content:'';position:absolute;z-index:1;left:50%;top:72%;width:34px;height:9px;transform:translateX(-50%) scaleY(.18);transform-origin:center;background:#71333c;border-radius:50%;opacity:0}
         .jc-interviewer-avatar.is-speaking:before{opacity:.8;animation:jc-mouth-talk .22s ease-in-out infinite alternate}
         .jc-interviewer-avatar:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 65%,rgba(7,21,34,.38))}
         .jc-avatar-live{position:absolute;z-index:2;left:12px;bottom:12px;padding:5px 9px;border-radius:20px;background:rgba(7,21,34,.82);color:#bdf6e8;font-size:10px;letter-spacing:1px;font-weight:800}
         .jc-interviewer-avatar.is-speaking{animation:jc-speaking-glow 1.4s ease-in-out infinite}
         .jc-interviewer-avatar.is-speaking img{animation:jc-speaking-frame 1.4s ease-in-out infinite}
+        @keyframes jc-natural-blink{0%,43%,46%,100%{opacity:0;transform:scaleY(0)}44%,45%{opacity:.95;transform:scaleY(1)}}
+        @keyframes jc-head-idle{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-1.5px) rotate(-.25deg)}65%{transform:translateY(.5px) rotate(.2deg)}}
+        @keyframes jc-smile-idle{0%,100%{transform:scaleX(.9);opacity:.28}50%{transform:scaleX(1.12);opacity:.62}}
         @keyframes jc-mouth-talk{from{transform:translateX(-50%) scaleY(.18)}to{transform:translateX(-50%) scaleY(1.8)}}
         @keyframes jc-speaking-glow{0%,100%{box-shadow:0 0 0 0 rgba(85,214,194,.08)}50%{box-shadow:0 0 0 5px rgba(85,214,194,.22)}}
         @keyframes jc-speaking-frame{0%,100%{transform:scale(1)}50%{transform:scale(1.012)}}
@@ -470,6 +479,9 @@ export default function InterviewPage() {
                     <div style={{ ...panel, background: '#0b2030', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
                       <div className={`jc-interviewer-avatar ${aiSpeaking ? 'is-speaking' : ''}`} aria-label="Female AI interviewer">
                         <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=640&q=85" alt="JobConnect female AI interviewer" />
+                        <span className="jc-eye-blink jc-eye-left" aria-hidden="true" />
+                        <span className="jc-eye-blink jc-eye-right" aria-hidden="true" />
+                        <span className="jc-face-smile" aria-hidden="true" />
                         <span className="jc-avatar-live">{aiSpeaking ? 'SPEAKING' : 'READY'}</span>
                       </div>
                       <strong style={{ marginTop: 14 }}>Aanya · Your JobConnect Interviewer</strong>
