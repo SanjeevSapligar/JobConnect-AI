@@ -185,7 +185,10 @@ export default function CandidateProfile() {
           </section>
 
           <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 16 }}>
-            <h2 style={{ margin: 0 }}>Career preferences</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0 }}>Career preferences</h2>
+              <a href="/candidate/languages" style={{ color: '#55d6c2', textDecoration: 'none', border: '1px solid #55d6c2', borderRadius: 8, padding: '10px 14px', fontWeight: 'bold' }}>Manage Languages →</a>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
               <label style={labelStyle}>Work experience<input name="experience" value={form.experience} onChange={update} required style={inputStyle} placeholder="Fresher / 2 years / 5+ years" /></label>
               <label style={labelStyle}>Preferred job role
