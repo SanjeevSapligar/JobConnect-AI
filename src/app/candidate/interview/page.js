@@ -200,7 +200,8 @@ function getQuestionCategory(role = '', expertise = '') {
 function getLocalizedQuestions(role, expertise, language) {
   const category = getQuestionCategory(role, expertise);
   if (language === 'english') return questionSets[category];
-  return translatedQuestionSets[category][language] || questionSets[category];
+  const translated = translatedQuestionSets[category][language] || questionSets[category];
+  return [...translated, questionSets[category][6]];
 }
 
 function detectResponseLanguage(transcript = '') {
@@ -513,7 +514,7 @@ export default function InterviewPage() {
             if (finalText) {
               transcriptsRef.current[index] = (transcriptsRef.current[index] || '') + ' ' + finalText;
               const detected = detectResponseLanguage(transcriptsRef.current[index]);
-              if (detected !== 'unknown') detectedLanguageRef.current = detected;
+              if (index < questions.length - 1 && detected !== 'unknown') detectedLanguageRef.current = detected;
               if (index === questions.length - 1) englishSampleRef.current = transcriptsRef.current[index];
             }
             if (event.results[event.results.length - 1]?.isFinal && isQuestionRepeatRequest(heard)) {
@@ -692,6 +693,7 @@ export default function InterviewPage() {
       const { error: insertError } = await db.from('interview_sessions').insert({
         id, candidate_id: user.id, preferred_role: candidate.role || null,
         expertise: candidate.expertise || null, interview_language: detectedLanguageRef.current, duration_seconds: elapsed,
+        language_assessment: { primary_language: detectedLanguageRef.current, english_sample_transcript: englishSampleRef.current, assessment_status: 'PENDING_RECRUITER_REVIEW' },
         recording_paths: paths, status: 'SUBMITTED', evaluation_status: 'PENDING'
       });
       if (insertError) throw insertError;
