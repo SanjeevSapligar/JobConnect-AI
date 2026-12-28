@@ -1,132 +1,185 @@
-
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
 
-const questions = [
-  'Please introduce yourself and describe your experience.',
-  'Why are you interested in working in the BPO or customer service industry?',
-  'How would you handle an angry or dissatisfied customer?',
-  'Describe a situation where you solved a difficult problem.',
-  'What are your strengths and areas you would like to improve?',
-  'Why should a recruiter consider you for this role?'
-];
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const db = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+const LIMIT_SECONDS = 15 * 60;
+
+const questionSets = {
+  advisor: [
+    'Please introduce yourself and briefly describe your customer-facing experience.',
+    'A customer is upset because their issue has not been resolved. How would you handle the conversation?',
+    'What questions would you ask to understand a customer\'s actual need before offering a solution?',
+    'Tell us about a time you handled a difficult customer or solved a service problem.',
+    'How do you make sure you give accurate information while keeping the conversation clear and professional?',
+    'Why are you a good fit for this Advisor role, and what would you like to learn next?'
+  ],
+  sales: [
+    'Please introduce yourself and describe your sales or lead-generation experience.',
+    'How would you build rapport with a customer who is not initially interested?',
+    'A prospect says the product is too expensive. How would you respond?',
+    'How do you identify customer needs before recommending a product or service?',
+    'Tell us about a target or goal you worked towards and how you approached it.',
+    'How would you follow up with a lead without making the customer feel pressured?'
+  ],
+  collections: [
+    'Please introduce yourself and describe your collections or payment follow-up experience.',
+    'How would you speak with a customer who cannot pay the full amount today?',
+    'A customer becomes angry during a payment reminder. How would you manage the call?',
+    'How do you balance recovery targets with respectful and compliant customer treatment?',
+    'What steps would you take to verify the account and understand the reason for non-payment?',
+    'Describe how you would plan follow-ups and maintain accurate call notes.'
+  ],
+  leadership: [
+    'Please introduce yourself and summarise your team or operational leadership experience.',
+    'How would you support an advisor whose performance has declined for two consecutive weeks?',
+    'How do you balance customer experience, productivity and compliance targets?',
+    'Describe a process improvement you introduced or would like to introduce.',
+    'How would you handle a disagreement between two team members?',
+    'What would your first 30 days in this role focus on?'
+  ],
+  quality: [
+    'Please introduce yourself and describe your quality, training or process experience.',
+    'How would you conduct a fair and evidence-based call audit?',
+    'An advisor disagrees with your audit finding. How would you handle the calibration?',
+    'How would you identify the root cause behind repeated fatal errors?',
+    'How would you convert quality observations into an effective coaching plan?',
+    'Which metrics would you use to measure sustainable improvement?'
+  ],
+  general: [
+    'Please introduce yourself and describe your relevant work experience.',
+    'What interests you about this role and this industry?',
+    'Tell us about a challenging situation and how you handled it.',
+    'How do you organise your work when you have multiple priorities?',
+    'What are your strongest work-related skills, and what are you working to improve?',
+    'Why should an employer consider you for this opportunity?'
+  ]
+};
+
+function getQuestionSet(role = '', expertise = '') {
+  const value = (role + ' ' + expertise).toLowerCase();
+  if (/sales|lead generation/.test(value)) return questionSets.sales;
+  if (/collection/.test(value)) return questionSets.collections;
+  if (/quality|trainer/.test(value)) return questionSets.quality;
+  if (/team leader|supervisor|manager|head|assistant manager/.test(value)) return questionSets.leadership;
+  if (/advisor|customer service|customer experience/.test(value)) return questionSets.advisor;
+  return questionSets.general;
+}
+
+function formatTime(total) {
+  const minutes = Math.floor(total / 60).toString().padStart(2, '0');
+  const seconds = (total % 60).toString().padStart(2, '0');
+  return minutes + ':' + seconds;
+}
 
 export default function InterviewPage() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
+  const stopReasonRef = useRef('answer');
 
+  const [candidate, setCandidate] = useState({ role: '', expertise: '' });
+  const [loadingProfile, setLoadingProfile] = useState(true);
   const [consent, setConsent] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [recording, setRecording] = useState(false);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [videos, setVideos] = useState({});
   const [error, setError] = useState('');
-  const [finished, setFinished] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [started, setStarted] = useState(false);
+  const [remaining, setRemaining] = useState(LIMIT_SECONDS);
   const [starting, setStarting] = useState(false);
-  const [welcome, setWelcome] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [aiSpeaking, setAiSpeaking] = useState(false);
+  const [sessionId, setSessionId] = useState('');
+
+  const questions = useMemo(() => getQuestionSet(candidate.role, candidate.expertise), [candidate]);
+  const recordedCount = Object.keys(videos).length;
+  const currentVideo = videos[questionIndex];
+
+  useEffect(() => {
+    let active = true;
+    async function loadCandidate() {
+      if (!db) { setError('The platform database is not configured.'); setLoadingProfile(false); return; }
+      const { data: { user }, error: authError } = await db.auth.getUser();
+      if (authError) { setError(authError.message); setLoadingProfile(false); return; }
+      if (!user) { setError('Please sign in to your Candidate account before starting the interview.'); setLoadingProfile(false); return; }
+      const { data, error: profileError } = await db.from('candidates')
+        .select('preferred_role,expertise').eq('user_id', user.id).maybeSingle();
+      if (profileError) { setError('Could not load your candidate profile: ' + profileError.message); }
+      if (active) {
+        setCandidate({ role: data?.preferred_role || user.user_metadata?.preferred_role || '', expertise: data?.expertise || user.user_metadata?.preferred_function || '' });
+        setLoadingProfile(false);
+      }
+    }
+    loadCandidate();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!started || submitted || remaining <= 0) return;
+    const timer = window.setInterval(() => {
+      setRemaining(value => Math.max(0, value - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [started, submitted, remaining]);
+
+  useEffect(() => {
+    if (remaining === 0 && recording && recorderRef.current?.state === 'recording') {
+      stopReasonRef.current = 'time';
+      recorderRef.current.stop();
+      setError('The 15-minute interview time has ended. You can submit the answers you have recorded.');
+    }
+  }, [remaining, recording]);
 
   useEffect(() => {
     return () => {
-      if (recorderRef.current?.state === 'recording') {
-        recorderRef.current.stop();
-      }
+      if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
       streamRef.current?.getTracks().forEach(track => track.stop());
-      Object.values(videos).forEach(item => {
-        if (item?.url) URL.revokeObjectURL(item.url);
-      });
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      Object.values(videos).forEach(item => { if (item?.url) URL.revokeObjectURL(item.url); });
     };
   }, []);
 
   function speakQuestion(index = questionIndex) {
-    if (!('speechSynthesis' in window)) {
-      setError('Spoken questions are not supported in this browser. Please use the latest Google Chrome.');
-      return;
-    }
-
+    if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(questions[index]);
     utterance.lang = 'en-IN';
-    utterance.rate = 0.9;
-    utterance.pitch = 1.15;
-    const voices = window.speechSynthesis.getVoices();
-    const femaleVoice = voices.find(voice => /en-IN/i.test(voice.lang) && /female|woman|heera|priya|neerja/i.test(voice.name))
-      || voices.find(voice => /en-IN/i.test(voice.lang))
-      || voices.find(voice => /^en/i.test(voice.lang) && /female|woman|zira|samantha|ava|jenny/i.test(voice.name));
-    if (femaleVoice) utterance.voice = femaleVoice;
-    utterance.onstart = () => { setError(''); setAiSpeaking(true); };
+    utterance.rate = 0.92;
+    utterance.onstart = () => setAiSpeaking(true);
     utterance.onend = () => setAiSpeaking(false);
-    utterance.onerror = () => { setAiSpeaking(false); setError('The question could not be played. Please press “Repeat Question”.'); };
+    utterance.onerror = () => setAiSpeaking(false);
     window.speechSynthesis.speak(utterance);
-  }
-
-  useEffect(() => {
-    if (cameraReady && !finished) {
-      speakQuestion(questionIndex);
-    }
-    return () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    };
-  }, [cameraReady, questionIndex, finished]);
-
-  function startWelcome() {
-    const welcomeMessage = 'Hello and welcome to JobConnect AI. Thank you for spending your valuable time with us and for participating in this interview. We appreciate your interest. All the very best for your AI interview. Let us begin.';
-    setWelcome(false);
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(welcomeMessage);
-      utterance.lang = 'en-IN';
-      utterance.rate = 0.9;
-      utterance.pitch = 1.15;
-      const voices = window.speechSynthesis.getVoices();
-      const femaleVoice = voices.find(voice => /en-IN/i.test(voice.lang) && /female|woman|heera|priya|neerja/i.test(voice.name))
-        || voices.find(voice => /en-IN/i.test(voice.lang))
-        || voices.find(voice => /^en/i.test(voice.lang) && /female|woman|zira|samantha|ava|jenny/i.test(voice.name));
-      if (femaleVoice) utterance.voice = femaleVoice;
-      utterance.onstart = () => setAiSpeaking(true);
-      utterance.onend = () => setAiSpeaking(false);
-      utterance.onerror = () => setAiSpeaking(false);
-      window.speechSynthesis.speak(utterance);
-    }
   }
 
   async function enableCamera() {
     setError('');
     setStarting(true);
-
     try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error('Camera access is not supported. Please use the latest Chrome browser and open this page using HTTPS.');
-      }
-
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access requires a supported browser and a secure HTTPS connection.');
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: 'user',
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        },
+        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 540 } },
         audio: true
       });
-
       streamRef.current = stream;
-
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
-
       setCameraReady(true);
     } catch (err) {
-      setError(
-        err.name === 'NotAllowedError'
-          ? 'Camera or microphone permission was denied. Allow both permissions for this JobConnect website and refresh the page.'
-          : err.name === 'NotFoundError'
-          ? 'No camera or microphone was detected. Connect a device and try again.'
-          : err.message || 'Unable to start your camera. Please try again.'
-      );
+      setError(err.name === 'NotAllowedError'
+        ? 'Camera or microphone permission was denied. Allow both permissions in your browser and try again.'
+        : err.name === 'NotFoundError'
+        ? 'No camera or microphone was detected. Connect a device and try again.'
+        : err.message || 'Unable to start your camera.');
     } finally {
       setStarting(false);
     }
@@ -134,543 +187,193 @@ export default function InterviewPage() {
 
   function startRecording() {
     setError('');
-
-    if (!streamRef.current) {
-      setError('Please enable your camera first.');
-      return;
-    }
-
+    if (!streamRef.current) { setError('Enable your camera and microphone first.'); return; }
+    if (remaining <= 0) { setError('The 15-minute interview time has ended.'); return; }
     try {
-      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
-        ? 'video/webm;codecs=vp9,opus'
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+        ? 'video/webm;codecs=vp8,opus'
         : 'video/webm';
-
       chunksRef.current = [];
-
       const recorder = new MediaRecorder(streamRef.current, { mimeType });
       recorderRef.current = recorder;
-
-      recorder.ondataavailable = event => {
-        if (event.data && event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
-      };
-
+      recorder.ondataavailable = event => { if (event.data?.size) chunksRef.current.push(event.data); };
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: mimeType });
-        const url = URL.createObjectURL(blob);
-
-        setVideos(previous => {
-          if (previous[questionIndex]?.url) {
-            URL.revokeObjectURL(previous[questionIndex].url);
-          }
-
-          return {
-            ...previous,
-            [questionIndex]: { blob, url }
-          };
-        });
-
+        if (chunksRef.current.length) {
+          const blob = new Blob(chunksRef.current, { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          setVideos(previous => {
+            if (previous[questionIndex]?.url) URL.revokeObjectURL(previous[questionIndex].url);
+            return { ...previous, [questionIndex]: { blob, url } };
+          });
+        }
         setRecording(false);
       };
-
-      recorder.start();
+      recorder.start(1000);
+      setStarted(true);
       setRecording(true);
-    } catch (err) {
-      setError('Recording could not start. Please check your browser permissions and try again.');
+    } catch {
+      setError('Recording could not start. Please check browser permissions and try again.');
     }
   }
 
   function stopRecording() {
     if (recorderRef.current?.state === 'recording') {
+      stopReasonRef.current = 'answer';
       recorderRef.current.stop();
     }
   }
 
   function goNext() {
-    if (recording) {
-      setError('Please stop recording before moving to the next question.');
-      return;
-    }
-
+    if (recording) { setError('Stop recording before moving to the next question.'); return; }
+    if (!videos[questionIndex]) { setError('Please record an answer before moving to the next question.'); return; }
     setError('');
-
-    if (questionIndex < questions.length - 1) {
-      setQuestionIndex(index => index + 1);
-    } else if (Object.keys(videos).length === questions.length) {
-      setFinished(true);
-      streamRef.current?.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-      setCameraReady(false);
-    } else {
-      setError('Please record an answer for every question before submitting.');
-    }
+    const next = Math.min(questions.length - 1, questionIndex + 1);
+    setQuestionIndex(next);
+    speakQuestion(next);
   }
 
   function goPrevious() {
-    if (recording) {
-      setError('Please stop recording before moving to another question.');
-      return;
-    }
-
+    if (recording) { setError('Stop recording before moving to another question.'); return; }
+    const previous = Math.max(0, questionIndex - 1);
+    setQuestionIndex(previous);
+    speakQuestion(previous);
     setError('');
-    setQuestionIndex(index => Math.max(0, index - 1));
   }
 
-  const recordedCount = Object.keys(videos).length;
-  const currentVideo = videos[questionIndex];
+  async function submitInterview() {
+    setError('');
+    setNotice('');
+    if (!db) { setError('The platform database is not configured.'); return; }
+    if (recording) { setError('Stop your current recording before submitting.'); return; }
+    const entries = Object.entries(videos).filter(([, item]) => item?.blob);
+    if (!entries.length) { setError('Please record at least one answer before submitting.'); return; }
+    setSubmitting(true);
+    try {
+      const { data: { user }, error: authError } = await db.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error('Your session has expired. Please sign in again.');
+      const id = crypto.randomUUID();
+      const paths = [];
+      for (const [index, item] of entries) {
+        const path = user.id + '/' + id + '/answer-' + (Number(index) + 1) + '.webm';
+        const { error: uploadError } = await db.storage.from('interview-recordings').upload(path, item.blob, {
+          contentType: 'video/webm', upsert: false
+        });
+        if (uploadError) throw uploadError;
+        paths.push({ question_number: Number(index) + 1, question: questions[Number(index)], path });
+      }
+      const elapsed = LIMIT_SECONDS - remaining;
+      const { error: insertError } = await db.from('interview_sessions').insert({
+        id, candidate_id: user.id, preferred_role: candidate.role || null,
+        expertise: candidate.expertise || null, duration_seconds: elapsed,
+        recording_paths: paths, status: 'SUBMITTED', evaluation_status: 'PENDING'
+      });
+      if (insertError) throw insertError;
+      setSessionId(id);
+      setSubmitted(true);
+      setNotice('Your video interview has been submitted successfully. Your recording is stored privately. Evaluation is pending.');
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+      setCameraReady(false);
+    } catch (err) {
+      setError('Submission failed: ' + (err.message || 'Please try again.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const panel = { background: '#102638', border: '1px solid #29475b', borderRadius: 16, padding: 22 };
+  const button = { border: 0, borderRadius: 10, padding: '13px 18px', fontWeight: 700, cursor: 'pointer' };
 
   return (
-    <main style={styles.page}>
-      <style>{`
-        @keyframes jobconnectLipTalk {
-          0% { transform: scaleY(0.7); }
-          100% { transform: scaleY(3.1); }
-        }
-      `}</style>
-      <div style={styles.container}>
-        <div style={styles.brand}>JOBCONNECT AI</div>
-        <h1 style={styles.heading}>Video Interview Assessment</h1>
-        <p style={styles.subtitle}>
-          Answer each question on camera. Your video responses will help recruiters understand your communication and job readiness.
-        </p>
+    <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', padding: '30px 18px', fontFamily: 'Arial,sans-serif' }}>
+      <div style={{ maxWidth: 1050, margin: '0 auto' }}>
+        <a href="/candidate/dashboard" style={{ color: '#55d6c2', textDecoration: 'none' }}>← Back to Candidate Dashboard</a>
+        <header style={{ margin: '24px 0' }}>
+          <p style={{ color: '#55d6c2', letterSpacing: 2, fontSize: 12, fontWeight: 700 }}>JOBCONNECT AI · CANDIDATE ASSESSMENT</p>
+          <h1 style={{ fontSize: 36, margin: '8px 0' }}>AI Video Interview</h1>
+          <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>A structured 15-minute interview based on your preferred role and area of expertise.</p>
+        </header>
 
-        <section style={styles.card}>
-          {finished ? (
-            <>
-              <h2>Assessment completed</h2>
-              <p>You have recorded {recordedCount} of 6 answers.</p>
-              <p>Your recordings remain in this browser session. They have not been uploaded to JobConnect.</p>
-            </>
-          ) : welcome ? (
-            <div style={styles.welcomePanel}>
-              <div style={styles.avatarLarge}>
-                <FemaleInterviewer speaking={aiSpeaking} />
+        {loadingProfile ? <section style={panel}>Loading your candidate profile…</section> : submitted ? (
+          <section style={{ ...panel, textAlign: 'center', padding: 34 }}>
+            <div style={{ fontSize: 42, color: '#55d6c2' }}>✓</div>
+            <h2>Interview submitted</h2>
+            <p style={{ color: '#a9bdca' }}>Your recorded answers have been saved securely. Evaluation is currently marked as pending; no automated score has been generated yet.</p>
+            <p style={{ color: '#55d6c2' }}>Reference: {sessionId}</p>
+            <a href="/candidate/dashboard" style={{ display: 'inline-block', marginTop: 12, color: '#55d6c2' }}>Return to Candidate Dashboard →</a>
+          </section>
+        ) : (
+          <>
+            <section style={{ ...panel, marginBottom: 18 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
+                <div><strong>Interview format</strong><p style={{ color: '#a9bdca', margin: '7px 0 0' }}>Video + microphone · 6 role-based questions</p></div>
+                <div><strong>Time limit</strong><p style={{ color: '#55d6c2', fontSize: 23, fontWeight: 700, margin: '5px 0 0' }}>15:00</p></div>
               </div>
-              <p style={styles.welcomeEyebrow}>YOUR AI INTERVIEWER</p>
-              <h2 style={styles.welcomeHeading}>Welcome to JobConnect AI!</h2>
-              <p style={styles.welcomeText}>
-                Thank you for spending your valuable time with us. We appreciate your interest in JobConnect AI.
-                This is your opportunity to showcase your experience, expertise and customer-handling skills.
-              </p>
-              <p style={styles.welcomeWish}>All the very best for your AI interview!</p>
-              <button style={styles.primaryButton} onClick={startWelcome}>
-                Start Interview
-              </button>
-            </div>
-          ) : (
-            <>
-              <div style={styles.progressRow}>
-                <strong>Question {questionIndex + 1} of 6</strong>
-                <strong>{recordedCount}/6 recorded</strong>
-              </div>
+              <p style={{ color: '#a9bdca', lineHeight: 1.6, marginBottom: 0 }}>Your recordings are uploaded privately when you submit. They are not publicly accessible. You can complete the interview without paying a fee.</p>
+            </section>
 
-              <div style={styles.progressTrack}>
-                <div style={{
-                  ...styles.progressFill,
-                  width: `${((questionIndex + 1) / questions.length) * 100}%`
-                }} />
-              </div>
-
-              <h2 style={styles.question}>Listen to the question</h2>
-              {cameraReady && (
-                <button
-                  type="button"
-                  style={styles.secondaryButton}
-                  onClick={() => speakQuestion(questionIndex)}
-                >
-                  🔊 Repeat Question
-                </button>
-              )}
-
+            <section style={panel}>
               {!consent ? (
-                <div style={styles.consentBox}>
-                  <h3>Before you begin</h3>
-                  <p>
-                    Your camera and microphone will be used to record your answers.
-                    Recordings in this initial version remain in this browser session
-                    and are not uploaded to JobConnect.
-                  </p>
-                  <label style={styles.consentLabel}>
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={event => setConsent(event.target.checked)}
-                    />
-                    I agree to use my camera and microphone for this interview recording.
+                <div style={{ maxWidth: 700, margin: '0 auto' }}>
+                  <h2>Before you begin</h2>
+                  <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>Please allow camera and microphone access. You will record a short video answer for each question. You may review and re-record an answer before submitting.</p>
+                  <ul style={{ color: '#a9bdca', lineHeight: 1.8 }}>
+                    <li>Maximum interview time: 15 minutes.</li>
+                    <li>Use a quiet, well-lit place and keep your face visible.</li>
+                    <li>Your recordings are private and linked to your candidate account.</li>
+                    <li>Only submit when you are comfortable with your answers.</li>
+                    <li>Do not include passwords, bank details or other sensitive personal information.</li>
+                  </ul>
+                  <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', margin: '22px 0', lineHeight: 1.5 }}>
+                    <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2 }} />
+                    I consent to camera and microphone recording and private storage of my interview answers for recruitment assessment.
                   </label>
-                  <button
-                    style={styles.primaryButton}
-                    disabled={!consent}
-                    onClick={enableCamera}
-                  >
-                    Continue to Camera
-                  </button>
+                  <button disabled={!consent} onClick={enableCamera} style={{ ...button, background: '#1b9e91', color: 'white', opacity: consent ? 1 : .5 }}> {starting ? 'Starting camera…' : 'Enable camera and microphone'} </button>
                 </div>
               ) : (
                 <>
-                  <div style={styles.interviewGrid}>
-                    <div style={styles.participantPanel}>
-                      <div style={styles.panelLabel}>YOU · CANDIDATE</div>
-                      <video
-                        ref={videoRef}
-                        autoPlay
-                        muted
-                        playsInline
-                        style={styles.video}
-                      />
-                      <p style={styles.cameraStatus}>
-                        {starting ? 'Starting camera...' : cameraReady ? 'Camera and microphone ready' : 'Camera preview'}
-                      </p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+                    <div><strong>Question {questionIndex + 1} of {questions.length}</strong><p style={{ color: '#a9bdca', margin: '6px 0 0' }}>{recordedCount} answers recorded</p></div>
+                    <div style={{ textAlign: 'right' }}><span style={{ color: '#a9bdca', fontSize: 12 }}>TIME REMAINING</span><div style={{ color: remaining < 120 ? '#ffad9e' : '#55d6c2', fontSize: 28, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{formatTime(remaining)}</div></div>
+                  </div>
+                  <div style={{ height: 8, background: '#071522', borderRadius: 10, overflow: 'hidden', margin: '16px 0 22px' }}><div style={{ width: ((questionIndex + 1) / questions.length * 100) + '%', height: '100%', background: '#55d6c2' }} /></div>
+                  <h2 style={{ fontSize: 23, lineHeight: 1.5 }}>{questions[questionIndex]}</h2>
+                  <button onClick={() => speakQuestion()} style={{ ...button, background: '#17384b', color: '#eaf5f8', border: '1px solid #3b6274', margin: '4px 0 18px' }}>🔊 Read question aloud</button>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 16 }}>
+                    <div style={{ background: '#071522', borderRadius: 12, padding: 12 }}>
+                      <p style={{ color: '#a9bdca', fontSize: 12, fontWeight: 700 }}>YOUR CAMERA</p>
+                      <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', minHeight: 210, maxHeight: 300, objectFit: 'cover', background: '#000', borderRadius: 10 }} />
+                      <p style={{ color: cameraReady ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{cameraReady ? 'Camera and microphone ready' : 'Camera not connected'}</p>
                     </div>
-                    <div style={styles.interviewerPanel}>
-                      <div style={styles.panelLabel}>JOBCONNECT AI · INTERVIEWER</div>
-                      <div style={styles.avatarStage}>
-                        <FemaleInterviewer speaking={aiSpeaking} />
-                      </div>
-                      <div style={styles.speakingIndicator}>
-                        <span style={styles.statusDot} />
-                        AI interviewer
-                      </div>
-                      <p style={styles.interviewerCaption}>Your professional AI interviewer will ask each question aloud.</p>
+                    <div style={{ ...panel, background: '#0b2030', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
+                      <div style={{ width: 76, height: 76, borderRadius: 50, display: 'grid', placeItems: 'center', background: '#173c40', color: '#55d6c2', fontSize: 30 }}>AI</div>
+                      <strong style={{ marginTop: 14 }}>JobConnect Interviewer</strong>
+                      <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>The interviewer reads each question aloud. Answer naturally and use your own examples.</p>
+                      <span style={{ color: aiSpeaking ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{aiSpeaking ? 'Speaking…' : 'Ready to listen'}</span>
                     </div>
                   </div>
-
-                  <p style={styles.cameraStatus}>
-                    {starting
-                      ? 'Starting camera...'
-                      : cameraReady
-                      ? 'Camera ready. Position yourself clearly in the frame.'
-                      : 'Enable your camera to begin.'}
-                  </p>
-
-                  {error && <p style={styles.error}>{error}</p>}
-
-                  {!cameraReady && (
-                    <button
-                      style={styles.primaryButton}
-                      onClick={enableCamera}
-                      disabled={starting}
-                    >
-                      {starting ? 'Please wait...' : 'Enable Camera'}
-                    </button>
-                  )}
-
-                  {cameraReady && (
-                    <div style={styles.controls}>
-                      {!recording ? (
-                        <button style={styles.recordButton} onClick={startRecording}>
-                          {currentVideo ? 'Record Again' : 'Start Recording'}
-                        </button>
-                      ) : (
-                        <button style={styles.stopButton} onClick={stopRecording}>
-                          Stop Recording
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {currentVideo && !recording && (
-                    <div style={styles.playback}>
-                      <h3>Recorded answer</h3>
-                      <video
-                        src={currentVideo.url}
-                        controls
-                        playsInline
-                        style={styles.video}
-                      />
-                    </div>
-                  )}
-
-                  <div style={styles.navigation}>
-                    <button
-                      style={styles.secondaryButton}
-                      onClick={goPrevious}
-                      disabled={questionIndex === 0 || recording}
-                    >
-                      Previous
-                    </button>
-                    <button
-                      style={styles.primaryButton}
-                      onClick={goNext}
-                      disabled={recording}
-                    >
-                      {questionIndex === 5 ? 'Finish Assessment' : 'Next Question →'}
-                    </button>
+                  {error && <p role="alert" style={{ color: '#ffb5a9', background: '#43252a', padding: 12, borderRadius: 8, marginTop: 16 }}>{error}</p>}
+                  {remaining === 0 && <p style={{ color: '#ffcf9d', background: '#3b3022', padding: 12, borderRadius: 8 }}>Your 15-minute time limit has ended. Submit the answers you have recorded.</p>}
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
+                    {!recording ? <button disabled={!cameraReady || remaining === 0} onClick={startRecording} style={{ ...button, background: '#c74355', color: 'white', opacity: !cameraReady || remaining === 0 ? .5 : 1 }}>{currentVideo ? 'Record this answer again' : 'Start answer recording'}</button> : <button onClick={stopRecording} style={{ ...button, background: '#e0a33a', color: '#1b2430' }}>Stop recording</button>}
+                    {currentVideo && !recording && <span style={{ alignSelf: 'center', color: '#55d6c2', fontSize: 13 }}>Answer recorded · review below</span>}
+                  </div>
+                  {currentVideo && !recording && <div style={{ marginTop: 18 }}><strong>Review your answer</strong><video controls playsInline src={currentVideo.url} style={{ display: 'block', width: '100%', maxHeight: 280, marginTop: 10, background: '#000', borderRadius: 10 }} /></div>}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 24, borderTop: '1px solid #29475b', paddingTop: 18 }}>
+                    <button disabled={questionIndex === 0 || recording} onClick={goPrevious} style={{ ...button, background: '#17384b', color: 'white', opacity: questionIndex === 0 || recording ? .5 : 1 }}>Previous</button>
+                    {questionIndex < questions.length - 1 ? <button disabled={recording || !currentVideo} onClick={goNext} style={{ ...button, background: '#1b9e91', color: 'white', opacity: recording || !currentVideo ? .5 : 1 }}>Next question →</button> : <button disabled={recording || submitting || !recordedCount} onClick={submitInterview} style={{ ...button, background: '#1b9e91', color: 'white', opacity: recording || submitting || !recordedCount ? .5 : 1 }}>{submitting ? 'Submitting securely…' : 'Submit interview'}</button>}
+                    {questionIndex < questions.length - 1 && <button disabled={recording || !recordedCount} onClick={submitInterview} style={{ ...button, background: 'transparent', color: '#55d6c2', border: '1px solid #55d6c2', opacity: recording || !recordedCount ? .5 : 1 }}>Submit recorded answers</button>}
                   </div>
                 </>
               )}
-            </>
-          )}
-        </section>
-
-        <footer style={styles.footer}>
-          JobConnect AI · Candidate-first recruitment · India
-        </footer>
+            </section>
+          </>
+        )}
+        {error && !consent && !loadingProfile && <p role="alert" style={{ color: '#ffb5a9', background: '#43252a', padding: 12, borderRadius: 8, marginTop: 16 }}>{error}</p>}
+        {notice && <p role="status" style={{ color: '#bdf6e8', background: '#173c3d', padding: 14, borderRadius: 10, marginTop: 16 }}>{notice}</p>}
+        <footer style={{ color: '#829baa', marginTop: 28, fontSize: 13 }}>JobConnect AI · Candidate-first recruitment · India</footer>
       </div>
     </main>
   );
 }
-
-function FemaleInterviewer({ speaking = false }) {
-  return (
-    <div style={{position:'relative',width:'100%',height:'100%',overflow:'hidden',borderRadius:'12px',background:'#102b40'}}>
-      <img
-        src="https://www.vsquareprojects.in/assets/images/testimonial_2.png"
-        alt="Professional female AI interviewer"
-        style={{width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 28%'}}
-      />
-      <div style={{
-        position:'absolute',left:0,right:0,bottom:0,padding:'12px',
-        background:'linear-gradient(transparent, rgba(3,15,28,.88))',
-        color:'#fff',fontSize:'13px',fontWeight:'bold'
-      }}>
-        {speaking ? '● Speaking' : 'AI Interviewer'}
-      </div>
-      {speaking && <div style={{
-        position:'absolute',left:'50%',bottom:'43%',transform:'translateX(-50%)',
-        width:'34px',height:'10px',borderRadius:'50%',
-        background:'rgba(105,24,39,.72)',animation:'jobconnectLipTalk 180ms ease-in-out infinite alternate'
-      }} />}
-    </div>
-  );
-}
-
-const styles = {
-  page: {
-    minHeight: '100vh',
-    background: '#061720',
-    color: '#f4f7fb',
-    padding: '35px 20px',
-    fontFamily: 'Arial, sans-serif'
-  },
-  container: {
-    maxWidth: '1200px',
-    margin: '0 auto'
-  },
-  brand: {
-    color: '#55d6c2',
-    letterSpacing: '6px',
-    fontWeight: 'bold',
-    marginBottom: '28px'
-  },
-  heading: {
-    fontSize: '42px',
-    marginBottom: '18px'
-  },
-  subtitle: {
-    color: '#c1d0db',
-    fontSize: '18px',
-    lineHeight: 1.6,
-    marginBottom: '38px'
-  },
-  welcomePanel: {
-    textAlign: 'center',
-    maxWidth: '680px',
-    margin: '0 auto',
-    padding: '12px 10px 24px'
-  },
-  avatarLarge: {
-    width: '150px',
-    height: '165px',
-    margin: '0 auto 18px',
-    overflow: 'hidden',
-    borderRadius: '22px',
-    border: '1px solid #3d6577'
-  },
-  welcomeEyebrow: {
-    color: '#55d6c2',
-    letterSpacing: '3px',
-    fontSize: '12px',
-    fontWeight: 'bold'
-  },
-  welcomeHeading: {
-    fontSize: '32px',
-    margin: '12px 0'
-  },
-  welcomeText: {
-    color: '#c1d0db',
-    fontSize: '17px',
-    lineHeight: 1.7
-  },
-  welcomeWish: {
-    color: '#55d6c2',
-    fontSize: '20px',
-    fontWeight: 'bold',
-    margin: '24px 0'
-  },
-  interviewGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    gap: '18px',
-    marginTop: '24px'
-  },
-  participantPanel: {
-    background: '#092332',
-    border: '1px solid #345064',
-    borderRadius: '16px',
-    padding: '14px',
-    minWidth: 0
-  },
-  interviewerPanel: {
-    background: '#092332',
-    border: '1px solid #345064',
-    borderRadius: '16px',
-    padding: '14px',
-    minWidth: 0,
-    textAlign: 'center'
-  },
-  panelLabel: {
-    color: '#9fb7c5',
-    fontSize: '12px',
-    letterSpacing: '1.5px',
-    fontWeight: 'bold',
-    marginBottom: '12px'
-  },
-  avatarStage: {
-    height: '300px',
-    maxWidth: '100%',
-    overflow: 'hidden',
-    borderRadius: '12px',
-    background: '#102b40'
-  },
-  speakingIndicator: {
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: '8px',
-    color: '#d8e7ed',
-    marginTop: '14px',
-    fontSize: '14px'
-  },
-  statusDot: {
-    width: '9px',
-    height: '9px',
-    borderRadius: '50%',
-    background: '#55d6c2',
-    display: 'inline-block'
-  },
-  interviewerCaption: {
-    color: '#9fb7c5',
-    fontSize: '13px',
-    lineHeight: 1.5
-  },
-  card: {
-    background: '#132f43',
-    border: '1px solid #29475b',
-    borderRadius: '25px',
-    padding: '38px',
-    minHeight: '480px'
-  },
-  progressRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    gap: '15px',
-    fontSize: '18px'
-  },
-  progressTrack: {
-    height: '11px',
-    background: '#29475b',
-    borderRadius: '20px',
-    margin: '22px 0 35px',
-    overflow: 'hidden'
-  },
-  progressFill: {
-    height: '100%',
-    background: '#55d6c2',
-    borderRadius: '20px'
-  },
-  question: {
-    fontSize: '30px',
-    lineHeight: 1.35,
-    marginBottom: '28px'
-  },
-  video: {
-    display: 'block',
-    width: '100%',
-    maxWidth: '100%',
-    maxHeight: '300px',
-    minHeight: '220px',
-    margin: '0 auto',
-    background: '#02090d',
-    borderRadius: '16px',
-    objectFit: 'cover'
-  },
-  cameraStatus: {
-    color: '#b8cbd8',
-    margin: '18px 0'
-  },
-  consentBox: {
-    background: '#092332',
-    borderRadius: '16px',
-    padding: '28px',
-    lineHeight: 1.7
-  },
-  consentLabel: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '12px',
-    margin: '25px 0'
-  },
-  controls: {
-    marginTop: '20px'
-  },
-  primaryButton: {
-    background: '#1eb3a2',
-    color: '#03171b',
-    border: 'none',
-    borderRadius: '12px',
-    padding: '16px 25px',
-    fontSize: '16px',
-    fontWeight: 'bold',
-    cursor: 'pointer'
-  },
-  recordButton: {
-    background: '#d94b59',
-    color: 'white',
-    border: 'none',
-    borderRadius: '12px',
-    padding: '15px 25px',
-    fontSize: '16px',
-    fontWeight: 'bold',
-    cursor: 'pointer'
-  },
-  stopButton: {
-    background: '#e0a33a',
-    color: '#17202a',
-    border: 'none',
-    borderRadius: '12px',
-    padding: '15px 25px',
-    fontSize: '16px',
-    fontWeight: 'bold',
-    cursor: 'pointer'
-  },
-  secondaryButton: {
-    background: 'transparent',
-    color: '#f4f7fb',
-    border: '1px solid #55d6c2',
-    borderRadius: '12px',
-    padding: '15px 25px',
-    fontSize: '16px',
-    cursor: 'pointer'
-  },
-  navigation: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    gap: '15px',
-    marginTop: '35px'
-  },
-  playback: {
-    marginTop: '28px'
-  },
-  error: {
-    color: '#ff9c9c',
-    background: '#49252b',
-    padding: '12px',
-    borderRadius: '8px'
-  },
-  footer: {
-    color: '#91a8b8',
-    marginTop: '35px'
-  }
-};
