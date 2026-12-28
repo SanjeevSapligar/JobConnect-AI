@@ -11,7 +11,7 @@ const labelStyle = { display: 'grid', gap: 8, color: '#dce9ef', fontSize: 14 };
 
 export default function CandidateProfile() {
   const [form, setForm] = useState({
-    full_name: '', phone: '', city: '', experience: '', education: '',
+    full_name: '', phone: '', city: '', experience: '', education: '', current_ctc: '',
     preferred_role: '', preferred_role_other: '', expertise: '',
     preferred_location: '', preferred_companies: [], resume_link: ''
   });
@@ -41,7 +41,7 @@ export default function CandidateProfile() {
       if (authError || !user) { if (active) setMessage('Please sign in to edit your candidate profile.'); return; }
       const [{ data: profile, error: profileError }, { data: candidate, error }, { data: savedLanguages, error: languageError }] = await Promise.all([
         db.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-        db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,preferred_companies,resume_link').eq('user_id', user.id).maybeSingle(),
+        db.from('candidates').select('phone,city,experience,education,current_ctc,preferred_role,expertise,preferred_location,preferred_companies,resume_link').eq('user_id', user.id).maybeSingle(),
         db.from('candidate_languages').select('id,language,spoken_proficiency,written_proficiency').eq('candidate_id', user.id).order('language')
       ]);
       if (!active) return;
@@ -54,6 +54,7 @@ export default function CandidateProfile() {
         city: candidate?.city || '',
         experience: candidate?.experience || '',
         education: candidate?.education || '',
+        current_ctc: candidate?.current_ctc == null ? '' : String(candidate.current_ctc),
         preferred_role: candidate?.preferred_role || user.user_metadata?.preferred_role || '',
         expertise: candidate?.expertise || '',
         preferred_location: candidate?.preferred_location || '',
@@ -179,6 +180,7 @@ export default function CandidateProfile() {
       const { error: candidateError } = await db.from('candidates').upsert({
         user_id: user.id, phone: form.phone, city: form.city,
         experience: form.experience, education: form.education,
+        current_ctc: form.current_ctc.trim() === '' ? null : Number(form.current_ctc),
         preferred_role: form.preferred_role === 'Other' ? form.preferred_role_other : form.preferred_role,
         expertise: form.expertise, preferred_location: form.preferred_location,
         preferred_companies: [],
@@ -252,6 +254,7 @@ export default function CandidateProfile() {
             <h2 style={{ margin: 0 }}>Career preferences</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
               <label style={labelStyle}>Work experience<input name="experience" value={form.experience} onChange={update} required style={inputStyle} placeholder="Fresher / 2 years / 5+ years" /></label>
+              <label style={labelStyle}>Current / last drawn CTC (₹ per annum, optional)<input name="current_ctc" type="number" min="0" step="1000" value={form.current_ctc} onChange={update} style={inputStyle} placeholder="Leave blank if fresher" /><small style={{color:'#829baa'}}>Enter your current or most recent annual CTC. Freshers can leave this blank.</small></label>
               <label style={labelStyle}>Preferred job role
                 <select name="preferred_role" value={form.preferred_role} onChange={update} required style={inputStyle}>
                   <option value="">Select a job role</option>
