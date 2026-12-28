@@ -133,6 +133,8 @@ export default function CandidateProfile() {
           <select name="preferred_role" value={form.preferred_role} onChange={update} required
             style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}>
             <option value="">Select a job role</option>
+            <option value="Advisor">Advisor</option>
+            <option value="Senior Advisor">Senior Advisor</option>
             <option value="Quality Analyst">Quality Analyst</option>
             <option value="Trainer">Trainer</option>
             <option value="Team Leader">Team Leader</option>
