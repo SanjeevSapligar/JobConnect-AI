@@ -27,6 +27,13 @@ export default function CandidateProfile() {
   const proficiencyOptions = [{ value: 'BASIC', label: 'Basic' }, { value: 'CONVERSATIONAL', label: 'Conversational' }, { value: 'GOOD', label: 'Good' }, { value: 'FLUENT', label: 'Fluent' }];
 
   useEffect(() => {
+    if (languageRows.some(row => row.language === newLanguage)) {
+      const nextAvailable = languageOptions.find(item => !languageRows.some(row => row.language === item));
+      if (nextAvailable) setNewLanguage(nextAvailable);
+    }
+  }, [languageRows, newLanguage]);
+
+  useEffect(() => {
     let active = true;
     async function loadProfile() {
       if (!db) { setMessage('Supabase connection is not configured.'); return; }
