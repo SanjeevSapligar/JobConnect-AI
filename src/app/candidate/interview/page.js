@@ -85,6 +85,8 @@ export default function InterviewPage() {
   const videosRef = useRef({});
   const silenceFrameRef = useRef(null);
   const audioContextRef = useRef(null);
+  const answerRecognitionRef = useRef(null);
+  const repeatRequestedRef = useRef(false);
 
   const [candidate, setCandidate] = useState({ role: '', expertise: '' });
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -276,6 +278,22 @@ export default function InterviewPage() {
       if (silenceFrameRef.current) cancelAnimationFrame(silenceFrameRef.current);
       if (audioContextRef.current) audioContextRef.current.close().catch(() => {});
       audioContextRef.current = null;
+      if (answerRecognitionRef.current) {
+        try { answerRecognitionRef.current.onresult = null; answerRecognitionRef.current.stop(); } catch {}
+        answerRecognitionRef.current = null;
+      }
+      if (stopReasonRef.current === 'repeat') {
+        stopReasonRef.current = 'answer';
+        chunksRef.current = [];
+        setRecording(false);
+        setNotice('No problem. I will repeat the question. Please answer when you are ready.');
+        speakText('No problem. I will repeat the question.', () =>
+          speakText(questions[index], () => window.setTimeout(() => {
+            if (autoModeRef.current && remaining > 0) startRecording(index, true);
+          }, 500))
+        );
+        return;
+      }
       if (chunksRef.current.length) {
         const blob = new Blob(chunksRef.current, { type: mimeType });
         const item = { blob, url: URL.createObjectURL(blob) };
@@ -299,7 +317,35 @@ export default function InterviewPage() {
     recorder.start(500);
     setStarted(true);
     setRecording(true);
+    stopReasonRef.current = 'answer';
+    repeatRequestedRef.current = false;
     if (automatic) {
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (Recognition) {
+        try {
+          const answerRecognition = new Recognition();
+          answerRecognition.lang = 'en-IN';
+          answerRecognition.continuous = true;
+          answerRecognition.interimResults = true;
+          answerRecognition.onresult = event => {
+            if (repeatRequestedRef.current || recorderRef.current !== recorder || recorder.state !== 'recording') return;
+            let heard = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              heard += event.results[i][0].transcript + ' ';
+            }
+            if (/\\b(sorry|repeat|again|come again|didn.t understand|not understand|say that again|pardon|could you repeat)\\b/i.test(heard)) {
+              repeatRequestedRef.current = true;
+              stopReasonRef.current = 'repeat';
+              setNotice('I heard that you would like the question repeated.');
+              try { answerRecognition.stop(); } catch {}
+              recorder.stop();
+            }
+          };
+          answerRecognition.onerror = () => {};
+          answerRecognitionRef.current = answerRecognition;
+          answerRecognition.start();
+        } catch {}
+      }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) { setError('Automatic silence detection requires a modern Chrome browser.'); return; }
       const ctx = new AC();
