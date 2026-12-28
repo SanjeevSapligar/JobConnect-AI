@@ -193,7 +193,21 @@ export default function InterviewPage() {
         return { voice, score };
       })
       .sort((a, b) => b.score - a.score);
-    return { selected: ranked[0]?.voice || null, available: voices.map(voice => voice.name + ' (' + voice.lang + ')') };
+    // This browser currently exposes Google Hindi and a clearly identified
+    // Google UK female voice, but no English (India) female voice. Prefer the
+    // Hindi voice for an Indian-language voice profile; otherwise use the
+    // explicitly female UK English voice rather than blocking the interview.
+    const indianLanguageFallback = voices.find(voice =>
+      /^hi-IN$/i.test(voice.lang) && /google/i.test(voice.name)
+    );
+    const knownFemaleFallback = voices.find(voice =>
+      /^en-GB$/i.test(voice.lang) && /google.*female/i.test(voice.name)
+    );
+    const selected = ranked[0]?.voice || indianLanguageFallback || knownFemaleFallback || null;
+    return {
+      selected,
+      available: voices.map(voice => voice.name + ' (' + voice.lang + ')')
+    };
   }
 
   async function speakText(text, done) {
@@ -206,12 +220,12 @@ export default function InterviewPage() {
       const available = voiceCheck?.available?.length
         ? ' Voices currently exposed to this browser: ' + voiceCheck.available.slice(0, 12).join(', ') + (voiceCheck.available.length > 12 ? '…' : '')
         : ' This browser returned no available speech voices.';
-      setError('The browser cannot currently access an Indian-English female voice.' + available + ' Please send this voice list so I can select the best compatible option.');
+      setError('The browser cannot access a compatible female voice.' + available + ' Please send this voice list so I can select the best compatible option.');
       return;
     }
     setVoiceLabel(femaleVoice.name + ' · ' + femaleVoice.lang);
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = femaleVoice.lang || 'en-IN';
+    utterance.lang = /^hi-IN$/i.test(femaleVoice.lang) ? 'en-IN' : (femaleVoice.lang || 'en-IN');
     utterance.voice = femaleVoice;
     utterance.rate = 0.94;
     utterance.pitch = 1.0;
