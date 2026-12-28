@@ -94,7 +94,7 @@ export default function CandidateMatches() {
           const company = companyByEmployer.get(job.employer_id);
           if (!company?.company_name) continue;
           seenEmployers.add(job.employer_id);
-          eligible.push({ employerId: job.employer_id, jobId: job.id, companyName: company.company_name, logoUrl: company.logo_url || null });
+          eligible.push({ employerId: job.employer_id, jobId: job.id, companyName: company.company_name, logoUrl: null });
         }
         if (live) setCompanies(eligible);
       } catch (e) {
@@ -152,7 +152,6 @@ export default function CandidateMatches() {
       </section>}
       {!loading && !error && companies.map(company => <label key={company.employerId} style={{...panel,display:'flex',alignItems:'center',gap:14,marginBottom:12,cursor:'pointer'}}>
         <input type="checkbox" checked={selected.includes(company.employerId)} onChange={() => toggleCompany(company.employerId)} style={{width:20,height:20,accentColor:'#55d6c2'}} />
-        {company.logoUrl && <img src={company.logoUrl} alt="" style={{width:44,height:44,objectFit:'contain',borderRadius:8,background:'#fff'}} />}
         <span style={{fontSize:18,fontWeight:700}}>{company.companyName}</span>
       </label>)}
       {!loading && !error && companies.length > 0 && <button disabled={!selected.length || applying} onClick={applySelected} style={{padding:'13px 20px',border:0,borderRadius:9,background:selected.length?'#1b9e91':'#345064',color:'#fff',fontWeight:'bold',fontSize:15,cursor:selected.length?'pointer':'not-allowed'}}>
