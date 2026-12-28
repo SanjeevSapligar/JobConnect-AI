@@ -261,24 +261,26 @@ export default function CandidateProfile() {
                   {['Fresher','Advisor','Senior Advisor','Quality Analyst','Trainer','Team Leader','Assistant Manager','Manager','Senior Manager / Head','Other'].map(role => <option key={role} value={role}>{role}</option>)}
                 </select>
               </label>
+              <label style={labelStyle}>Preferred job location<input name="preferred_location" value={form.preferred_location} onChange={update} required style={inputStyle} placeholder="City / State / Work from home" /></label>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:16}}>
               <div style={labelStyle}>
                 <span>Areas of expertise (select all that apply)</span>
-                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:10}}>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:10}}>
                   {['Sales & Lead Generation','Collections','Customer Care','Technical Support','Back Office / Non-Voice','Training','Quality','Operations','Recruitment'].map(item => {
                     const selected = form.expertise.split(',').map(value => value.trim()).filter(Boolean);
-                    return <label key={item} style={{display:'flex',alignItems:'center',gap:9,background:'#102536',border:'1px solid #345064',borderRadius:9,padding:12}}>
+                    return <label key={item} style={{display:'flex',alignItems:'center',gap:10,background:'#102536',border:'1px solid #345064',borderRadius:9,padding:'12px 14px',minHeight:48,boxSizing:'border-box'}}>
                       <input type="checkbox" checked={selected.includes(item)} onChange={e => setForm(current => {
                         const values = current.expertise.split(',').map(value => value.trim()).filter(Boolean);
                         const next = e.target.checked ? [...values,item] : values.filter(value => value !== item);
                         return {...current,expertise:next.join(', ')};
                       })} />
-                      {item}
+                      <span>{item}</span>
                     </label>;
                   })}
                 </div>
                 {!form.expertise && <span style={{color:'#ffb5a9',fontSize:12}}>Select at least one area of expertise.</span>}
               </div>
-              <label style={labelStyle}>Preferred job location<input name="preferred_location" value={form.preferred_location} onChange={update} required style={inputStyle} placeholder="City / State / Work from home" /></label>
             </div>
             {form.preferred_role === 'Other' && <label style={labelStyle}>Mention your exact job role<input name="preferred_role_other" value={form.preferred_role_other} onChange={update} required style={inputStyle} placeholder="Enter your designation" /></label>}
           </section>
