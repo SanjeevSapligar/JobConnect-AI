@@ -158,10 +158,24 @@ export default function InterviewPage() {
     };
   }, []);
 
+  function getFemaleEnglishVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    const english = voices.filter(voice => /^en(-|$)/i.test(voice.lang));
+    const femaleName = /female|woman|zira|samantha|karen|susan|hazel|sonia|natasha|aria|jenny|neerja|priya|heera|veena|raveena|lekha/i;
+    return english.find(voice => /en-IN/i.test(voice.lang) && femaleName.test(voice.name))
+      || english.find(voice => femaleName.test(voice.name))
+      || english.find(voice => /en-IN/i.test(voice.lang))
+      || english[0]
+      || null;
+  }
+
   function speakText(text, done) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'en-IN';
+    const femaleVoice = getFemaleEnglishVoice();
+    if (femaleVoice) utterance.voice = femaleVoice;
     utterance.onstart = () => setAiSpeaking(true);
     utterance.onend = () => { setAiSpeaking(false); if (done) done(); };
     utterance.onerror = () => { setAiSpeaking(false); if (done) done(); };
@@ -173,6 +187,8 @@ export default function InterviewPage() {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(questions[index]);
     utterance.lang = 'en-IN';
+    const femaleVoice = getFemaleEnglishVoice();
+    if (femaleVoice) utterance.voice = femaleVoice;
     utterance.rate = 0.92;
     utterance.onstart = () => setAiSpeaking(true);
     utterance.onend = () => setAiSpeaking(false);
