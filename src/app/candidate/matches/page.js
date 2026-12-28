@@ -36,10 +36,10 @@ function languagesFit(required = [], candidateLanguages = []) {
 function fitsProfile(candidate, job, candidateLanguages) {
   const role = String(candidate.preferred_role || '').trim().toLowerCase();
   const title = String(job.title || '').trim().toLowerCase();
-  const expertise = String(candidate.expertise || '').trim().toLowerCase();
+  const expertise = String(candidate.expertise || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
   const jobExpertise = String(job.expertise || '').trim().toLowerCase();
   const roleFit = !role || role === 'other' || title.includes(role) || role.includes(title);
-  const expertiseFit = !!expertise && !!jobExpertise && expertise === jobExpertise;
+  const expertiseFit = !!jobExpertise && expertise.includes(jobExpertise);
   const exp = experienceRange(candidate.experience);
   const min = Number(job.min_experience_years || 0);
   const max = job.max_experience_years == null ? Infinity : Number(job.max_experience_years);
