@@ -407,3 +407,52 @@ footer {
     flex-direction: column;
   }
 }
+
+
+.clientBrands {
+  padding: 78px 6%;
+  background: #071522;
+  border-top: 1px solid #1d3444;
+  border-bottom: 1px solid #1d3444;
+}
+.brandGrid {
+  max-width: 1500px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+}
+.brandCard {
+  min-height: 112px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #102638;
+  border: 1px solid #29475b;
+  border-radius: 14px;
+  color: #eef6fa;
+}
+.brandMark {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #173c40;
+  color: #55d6c2;
+  font-weight: 800;
+  letter-spacing: .5px;
+}
+.brandCard strong { overflow-wrap: anywhere; }
+.brandEmpty {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 22px;
+  color: #a9bdca;
+  background: #102638;
+  border: 1px dashed #345064;
+  border-radius: 14px;
+}
