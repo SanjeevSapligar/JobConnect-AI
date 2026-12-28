@@ -606,12 +606,16 @@ export default function InterviewPage() {
 
     recognition.onresult = event => {
       if (!promptDone || accepted) return;
-      let words = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        words += event.results[i][0].transcript + ' ';
-      }
-      const confirmation = words.trim().toLowerCase();
-      if (/\b(yes|yeah|yep|ready|sure|okay|ok|haan|han|ha|ji|hmm+|hm+|mm+|uh huh|uh-huh|yup)\b/i.test(confirmation) || /हाँ|हां|हा|जी|हम्म|हूँ|हूं/.test(confirmation)) {
+      // Read the complete current recognition buffer: Chrome may revise an interim
+      // result, and Hindi recognition often writes spoken "yes" as "यस".
+      const confirmation = Array.from(event.results)
+        .map(result => result[0]?.transcript || '')
+        .join(' ')
+        .trim()
+        .toLowerCase();
+      const affirmative = /\b(yes|yeah|yep|ready|sure|okay|ok|haan|han|ha|ji|hmm+|hm+|mm+|uh huh|uh-huh|yup|i am ready|let's start|lets start|go ahead)\b/i.test(confirmation)
+        || /हाँ|हां|हा|जी|हम्म|हूँ|हूं|यस|येस|हां जी|हाँ जी/.test(confirmation);
+      if (affirmative) {
         accepted = true;
         autoModeRef.current = true;
         recognition.stop();
