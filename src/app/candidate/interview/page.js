@@ -725,7 +725,23 @@ export default function InterviewPage() {
     <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', padding: '30px 18px', fontFamily: 'Arial,sans-serif' }}>
       <style jsx>{`
         .jc-interviewer-placeholder{width:100%;max-width:280px;min-height:260px;border-radius:18px;background:linear-gradient(145deg,#102638,#17384b);border:1px solid #29475b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box}
-        .jc-interviewer-icon{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:#1b9e91;color:white;font-size:34px}
+        .jc-interviewer-icon{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:#1b9e91;color:white;font-size:34px;position:relative;transition:transform .2s ease}
+        .jc-interviewer-icon.is-speaking{animation:jc-speaker-pulse .85s ease-in-out infinite}
+        .jc-interviewer-icon.is-speaking:before,.jc-interviewer-icon.is-speaking:after{content:"";position:absolute;inset:-9px;border:2px solid #55d6c2;border-radius:50%;animation:jc-sound-ring 1.5s ease-out infinite}
+        .jc-interviewer-icon.is-speaking:after{animation-delay:.75s}
+        .jc-sound-wave{height:30px;display:flex;align-items:center;justify-content:center;gap:4px;margin-top:2px}
+        .jc-sound-wave span{display:block;width:4px;height:7px;border-radius:5px;background:#55d6c2;opacity:.45}
+        .jc-sound-wave.is-speaking span{opacity:1;animation:jc-wave .7s ease-in-out infinite}
+        .jc-sound-wave.is-speaking span:nth-child(2){animation-delay:.1s}
+        .jc-sound-wave.is-speaking span:nth-child(3){animation-delay:.2s}
+        .jc-sound-wave.is-speaking span:nth-child(4){animation-delay:.3s}
+        .jc-sound-wave.is-speaking span:nth-child(5){animation-delay:.4s}
+        .jc-sound-wave.is-speaking span:nth-child(6){animation-delay:.3s}
+        .jc-sound-wave.is-speaking span:nth-child(7){animation-delay:.2s}
+        @keyframes jc-speaker-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+        @keyframes jc-sound-ring{0%{transform:scale(.85);opacity:.7}100%{transform:scale(1.55);opacity:0}}
+        @keyframes jc-wave{0%,100%{height:6px}50%{height:26px}}
+        @media(prefers-reduced-motion:reduce){.jc-interviewer-icon.is-speaking,.jc-interviewer-icon.is-speaking:before,.jc-interviewer-icon.is-speaking:after,.jc-sound-wave.is-speaking span{animation:none}}
         @media(max-width:600px){.jc-interviewer-placeholder{max-width:100%;min-height:220px}}
       `}</style>
       <div style={{ maxWidth: 1050, margin: '0 auto' }}>
@@ -790,7 +806,8 @@ export default function InterviewPage() {
                     </div>
                     <div style={{ ...panel, background: '#0b2030', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
                       <div className="jc-interviewer-placeholder" aria-label="AI Interviewer">
-                        <div className="jc-interviewer-icon" aria-hidden="true">🎙</div>
+                        <div className={`jc-interviewer-icon${aiSpeaking ? " is-speaking" : ""}`} aria-hidden="true">🎙</div>
+                        <div className={`jc-sound-wave${aiSpeaking ? " is-speaking" : ""}`} aria-label={aiSpeaking ? "Interviewer voice activity" : "Interviewer idle"}>{Array.from({ length: 7 }, (_, i) => <span key={i} />)}</div>
                         <strong style={{ fontSize: 20 }}>AI Interviewer</strong>
                         <span style={{ color: aiSpeaking ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{aiSpeaking ? 'Speaking…' : 'Ready for your interview'}</span>
                       </div>
