@@ -207,9 +207,9 @@ function getLocalizedQuestions(role, expertise, language) {
 function detectResponseLanguage(transcript = '') {
   const text = transcript.toLowerCase();
   if (!text.trim()) return 'unknown';
-  const devanagari = (text.match(/[\\u0900-\\u097f]/g) || []).length;
+  const devanagari = (text.match(/[\u0900-\u097f]/g) || []).length;
   const latin = (text.match(/[a-z]/g) || []).length;
-  const mixedWords = (text.match(/\\b(mera|meri|mujhe|aap|hum|hain|hai|nahi|nahin|kyunki|kaise|karna|karenge|batayiye|samajh|achha|theek|bahut|aur|lekin|toh|agar|kya)\\b/g) || []).length;
+  const mixedWords = (text.match(/\b(mera|meri|mujhe|aap|hum|hain|hai|nahi|nahin|kyunki|kaise|karna|karenge|batayiye|samajh|achha|theek|bahut|aur|lekin|toh|agar|kya)\b/g) || []).length;
   if (devanagari > 0 && latin > 0) return 'hinglish';
   if (devanagari > latin * 0.35) return 'hindi';
   if (mixedWords >= 2) return 'hinglish';
