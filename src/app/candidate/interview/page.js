@@ -10,7 +10,7 @@ const LIMIT_SECONDS = 15 * 60;
 
 const questionSets = {
   advisor: [
-    'Please introduce yourself and briefly describe your customer-facing experience.',
+    'Tell me about yourself. You can include your background, education and work experience.',
     'A customer is upset because their issue has not been resolved. How would you handle the conversation?',
     'What questions would you ask to understand a customer\'s actual need before offering a solution?',
     'Tell us about a time you handled a difficult customer or solved a service problem.',
@@ -19,7 +19,7 @@ const questionSets = {
     'Please answer this question in English: describe your strengths and explain how you would communicate with a customer.'
   ],
   sales: [
-    'Please introduce yourself and describe your sales or lead-generation experience.',
+    'Tell me about yourself. You can include your background, education and work experience.',
     'How would you build rapport with a customer who is not initially interested?',
     'A prospect says the product is too expensive. How would you respond?',
     'How do you identify customer needs before recommending a product or service?',
@@ -28,7 +28,7 @@ const questionSets = {
     'Please answer this question in English: explain how you would convince a hesitant customer about a suitable product.'
   ],
   collections: [
-    'Please introduce yourself and describe your collections or payment follow-up experience.',
+    'Tell me about yourself. You can include your background, education and work experience.',
     'How would you speak with a customer who cannot pay the full amount today?',
     'A customer becomes angry during a payment reminder. How would you manage the call?',
     'How do you balance recovery targets with respectful and compliant customer treatment?',
@@ -37,7 +37,7 @@ const questionSets = {
     'Please answer this question in English: explain how you would discuss a pending payment professionally.'
   ],
   leadership: [
-    'Please introduce yourself and summarise your team or operational leadership experience.',
+    'Tell me about yourself. You can include your background, education and work experience.',
     'How would you support an advisor whose performance has declined for two consecutive weeks?',
     'How do you balance customer experience, productivity and compliance targets?',
     'Describe a process improvement you introduced or would like to introduce.',
@@ -46,7 +46,7 @@ const questionSets = {
     'Please answer this question in English: describe your leadership approach and how you communicate expectations.'
   ],
   quality: [
-    'Please introduce yourself and describe your quality, training or process experience.',
+    'Tell me about yourself. You can include your background, education and work experience.',
     'How would you conduct a fair and evidence-based call audit?',
     'An advisor disagrees with your audit finding. How would you handle the calibration?',
     'How would you identify the root cause behind repeated fatal errors?',
@@ -55,7 +55,7 @@ const questionSets = {
     'Please answer this question in English: explain how you would give constructive feedback to an advisor.'
   ],
   general: [
-    'Please introduce yourself and describe your relevant work experience.',
+    'Tell me about yourself. You can include your background, education and work experience.',
     'What interests you about this role and this industry?',
     'Tell us about a challenging situation and how you handled it.',
     'How do you organise your work when you have multiple priorities?',
