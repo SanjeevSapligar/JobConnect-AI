@@ -388,7 +388,7 @@ export default function InterviewPage() {
   async function speakText(text, done) {
     if (!('speechSynthesis' in window)) { setError('This browser does not support voice playback. Please use Google Chrome.'); return; }
     window.speechSynthesis.cancel();
-    const voiceCheck = await getFemaleEnglishVoice(interviewLanguage);
+    const voiceCheck = await getFemaleEnglishVoice('english');
     const femaleVoice = voiceCheck?.selected;
     if (!femaleVoice) {
       setVoiceLabel('Indian-English female voice not detected');
@@ -400,7 +400,7 @@ export default function InterviewPage() {
     }
     setVoiceLabel(femaleVoice.name + ' · ' + femaleVoice.lang);
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = interviewLanguage === 'english' ? (femaleVoice.lang || 'en-IN') : 'hi-IN';
+    utterance.lang = femaleVoice.lang || 'en-IN';
     utterance.voice = femaleVoice;
     utterance.rate = 0.94;
     utterance.pitch = 1.0;
@@ -479,7 +479,8 @@ export default function InterviewPage() {
           if (index < questions.length - 1 && remaining > 0) {
             const next = index + 1;
             const detected = detectedLanguageRef.current;
-            const nextLanguage = detected === 'hindi' || detected === 'hinglish' ? detected : 'english';
+            // Use Roman-script Hinglish for Hindi-preferring candidates so the clearer English voice can pronounce prompts more consistently.
+            const nextLanguage = detected === 'hindi' || detected === 'hinglish' ? 'hinglish' : 'english';
             setInterviewLanguage(nextLanguage);
             const nextQuestions = getLocalizedQuestions(candidate.role, candidate.expertise, nextLanguage);
             setQuestionIndex(next);
@@ -575,7 +576,7 @@ export default function InterviewPage() {
     const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
     const candidateName = (candidate.name || '').trim();
     const personalGreeting = candidateName ? candidateName + ', welcome to JobConnect AI. ' : 'Welcome to JobConnect AI. ';
-    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask role-related questions. You may answer naturally in English, Hindi or a mix of both. I will adapt as we talk. One question near the end will ask you to respond in English so recruiters can understand your English communication level. Are you ready to begin? Please say yes or haan.';
+    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask role-related questions. You may answer naturally in English, Hindi or a mix of both. I will adapt the questions and use easy Hinglish where helpful. One question near the end will ask you to respond in English so recruiters can understand your English communication level. Are you ready to begin? Please say yes or haan.';
 
     const recognition = new Recognition();
     recognition.lang = 'hi-IN';
@@ -751,7 +752,7 @@ export default function InterviewPage() {
               {!cameraReady ? (
                 <div style={{ maxWidth: 700, margin: '0 auto' }}>
                   <h2>Before you begin</h2>
-                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>Speak naturally in English, Hindi or Hinglish. The interviewer will adapt to your responses. A short English response near the end helps recruiters understand your English communication level.</p>
+                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>Speak naturally in English, Hindi or Hinglish. If you prefer Hindi, questions will be spoken in easy Hinglish using the available English voice for clearer pronunciation. A short English response near the end helps recruiters understand your English communication level.</p>
                   <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>Please allow camera and microphone access. You will record a short video answer for each question. You may review and re-record an answer before submitting.</p>
                   <ul style={{ color: '#a9bdca', lineHeight: 1.8 }}>
                     <li>Maximum interview time: 15 minutes.</li>
