@@ -333,7 +333,7 @@ export default function InterviewPage() {
             for (let i = event.resultIndex; i < event.results.length; i++) {
               heard += event.results[i][0].transcript + ' ';
             }
-            if (/\\b(sorry|repeat|again|come again|didn.t understand|not understand|say that again|pardon|could you repeat)\\b/i.test(heard)) {
+            if (/\b(sorry|repeat|again|come again|didn.t understand|not understand|say that again|pardon|could you repeat)\b/i.test(heard)) {
               repeatRequestedRef.current = true;
               stopReasonRef.current = 'repeat';
               setNotice('I heard that you would like the question repeated.');
