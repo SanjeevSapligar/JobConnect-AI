@@ -292,7 +292,9 @@ export default function InterviewPage() {
     recognition.onerror = event => { if (!accepted) { autoModeRef.current = false; setError('I could not hear your confirmation. Check your microphone and try again.'); } };
     try {
       recognition.start();
-      speakText('Welcome to JobConnect. Are you ready to begin? Please say yes.', () => {
+      const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
+      const briefing = 'Welcome to JobConnect AI. Based on your selected expertise in ' + expertiseLabel + ', we will conduct a short mock call relevant to your experience. This will help us understand how you handle customer conversations, resolve situations and communicate clearly. We will assess your call handling and communication skills. Are you ready to begin? Please say yes.';
+      speakText(briefing, () => {
         promptDone = true;
         setNotice('Listening for your confirmation. Say “Yes” when ready.');
       });
