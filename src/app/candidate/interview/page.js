@@ -581,7 +581,7 @@ export default function InterviewPage() {
     const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
     const candidateName = (candidate.name || '').trim();
     const personalGreeting = candidateName ? candidateName + ', welcome to JobConnect AI. ' : 'Welcome to JobConnect AI. ';
-    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask role-related questions. You may answer naturally in English, Hindi or a mix of both. You may answer in the language you are most comfortable with: English, Hindi or Hinglish. I will continue asking questions in English. Your response language will be noted, and one question near the end will ask you to respond in English so recruiters can understand your English communication level. Are you ready to begin? Please say yes or haan.';
+    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask role-related questions. You may answer naturally in English, Hindi or a mix of both. Please answer in whichever language feels most natural to you, whether English, Hindi or a mix of both. Your response language will be noted, and one question near the end will invite you to respond in English so recruiters can understand your English communication level. Are you ready to begin? Please say yes or haan.';
 
     const recognition = new Recognition();
     recognition.lang = 'hi-IN';
@@ -758,7 +758,7 @@ export default function InterviewPage() {
               {!cameraReady ? (
                 <div style={{ maxWidth: 700, margin: '0 auto' }}>
                   <h2>Before you begin</h2>
-                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>The interviewer speaks in English. You may answer in English, Hindi or Hinglish—whichever you are most comfortable with. Your response language will be detected as an indicator for recruiter review. A short English response near the end helps recruiters understand your English communication level.</p>
+                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>You may answer in English, Hindi or Hinglish—whichever you are most comfortable with. Your response language will be detected as an indicator for recruiter review. A short English response near the end helps recruiters understand your English communication level.</p>
                   <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>Please allow camera and microphone access. You will record a short video answer for each question. You may review and re-record an answer before submitting.</p>
                   <ul style={{ color: '#a9bdca', lineHeight: 1.8 }}>
                     <li>Maximum interview time: 15 minutes.</li>
