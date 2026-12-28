@@ -32,9 +32,9 @@ export default function EmployerApplicationsPage() {
     }
 
     const { data: jobs, error: jobsError } = await db.from('jobs')
-      .select('id,title').eq('employer_id', user.id);
+      .select('id,title,salary_min,salary_max').eq('employer_id', user.id);
     if (jobsError) throw jobsError;
-    const jobMap = Object.fromEntries((jobs || []).map(job => [job.id, job.title]));
+    const jobMap = Object.fromEntries((jobs || []).map(job => [job.id, job]));
     const jobIds = (jobs || []).map(job => job.id);
     if (!jobIds.length) { setItems([]); return; }
 
@@ -49,14 +49,35 @@ export default function EmployerApplicationsPage() {
       const { data: candidates, error: candidatesError } = await db.from('profiles')
         .select('id,full_name').in('id', candidateIds);
       if (candidatesError) throw candidatesError;
-      candidateMap = Object.fromEntries((candidates || []).map(c => [c.id, c.full_name || 'Candidate']));
+      candidateMap = Object.fromEntries((candidates || []).map(c => [c.id, { name: c.full_name || 'Candidate' }]));
+      const { data: candidateDetails, error: detailsError } = await db.from('candidates')
+        .select('user_id,current_ctc').in('user_id', candidateIds);
+      if (detailsError) throw detailsError;
+      for (const candidate of candidateDetails || []) {
+        candidateMap[candidate.user_id] = { ...(candidateMap[candidate.user_id] || { name: 'Candidate' }), currentCtc: candidate.current_ctc };
+      }
     }
 
-    setItems((applications || []).map(a => ({
-      ...a,
-      jobTitle: jobMap[a.job_id] || 'Vacancy',
-      candidateName: candidateMap[a.candidate_id] || 'Candidate profile'
-    })));
+    setItems((applications || []).map(a => {
+      const job = jobMap[a.job_id] || {};
+      const currentCtc = candidateMap[a.candidate_id]?.currentCtc;
+      let salaryNote = 'Not provided (may be a fresher)';
+      if (currentCtc !== null && currentCtc !== undefined && currentCtc !== '') {
+        if (job.salary_min != null && Number(currentCtc) < Number(job.salary_min)) salaryNote = 'Current CTC is below this vacancy range';
+        else if (job.salary_max != null && Number(currentCtc) > Number(job.salary_max)) salaryNote = 'Current CTC is above this vacancy range';
+        else if (job.salary_min != null || job.salary_max != null) salaryNote = 'Current CTC is within this vacancy range';
+        else salaryNote = 'Vacancy has no salary range specified';
+      }
+      return {
+        ...a,
+        jobTitle: job.title || 'Vacancy',
+        salaryMin: job.salary_min,
+        salaryMax: job.salary_max,
+        currentCtc,
+        salaryNote,
+        candidateName: candidateMap[a.candidate_id]?.name || 'Candidate profile'
+      };
+    }));
   }
 
   useEffect(() => {
@@ -104,6 +125,8 @@ export default function EmployerApplicationsPage() {
                         <h2 style={{ margin: '0 0 8px' }}>{item.candidateName}</h2>
                         <p style={{ color: '#a9bdca', margin: '0 0 6px' }}>Applied for: {item.jobTitle}</p>
                         <small style={{ color: '#829baa' }}>Applied {new Date(item.created_at).toLocaleDateString('en-IN')}</small>
+                        <p style={{ color: '#a9bdca', margin: '10px 0 4px' }}>Current / last drawn CTC: {item.currentCtc == null || item.currentCtc === '' ? 'Not provided' : '₹' + Number(item.currentCtc).toLocaleString('en-IN') + ' per annum'}</p>
+                        <small style={{ color: '#829baa' }}>Salary reference: {item.salaryNote}{item.salaryMin != null || item.salaryMax != null ? ' · Vacancy range: ' + (item.salaryMin == null ? 'Not specified' : '₹' + Number(item.salaryMin).toLocaleString('en-IN')) + ' – ' + (item.salaryMax == null ? 'Not specified' : '₹' + Number(item.salaryMax).toLocaleString('en-IN')) + ' per annum' : ''}</small>
                       </div>
                       <div style={{ minWidth: 220 }}>
                         <label style={{ display: 'grid', gap: 8, color: '#a9bdca', fontSize: 13 }}>
