@@ -33,11 +33,28 @@ function languagesFit(required = [], candidateLanguages = []) {
       (level[found.written_proficiency] || 0) >= (level[req.written] || 0);
   });
 }
+function normalizeExpertise(value) {
+  const key = String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const aliases = {
+    salesleadgeneration: 'salesleadgeneration',
+    salesleadgen: 'salesleadgeneration',
+    customerservice: 'customercare',
+    customercare: 'customercare',
+    collections: 'collections',
+    technicalsupport: 'technicalsupport',
+    backofficenonvoice: 'backofficenonvoice',
+    training: 'training',
+    quality: 'quality',
+    operations: 'operations',
+    recruitment: 'recruitment'
+  };
+  return aliases[key] || key;
+}
 function fitsProfile(candidate, job, candidateLanguages) {
   const role = String(candidate.preferred_role || '').trim().toLowerCase();
   const title = String(job.title || '').trim().toLowerCase();
-  const expertise = String(candidate.expertise || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
-  const jobExpertise = String(job.expertise || '').trim().toLowerCase();
+  const expertise = String(candidate.expertise || '').split(',').map(normalizeExpertise).filter(Boolean);
+  const jobExpertise = normalizeExpertise(job.expertise);
   const roleFit = !role || role === 'other' || title.includes(role) || role.includes(title);
   const expertiseFit = !!jobExpertise && expertise.includes(jobExpertise);
   const exp = experienceRange(candidate.experience);
