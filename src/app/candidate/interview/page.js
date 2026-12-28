@@ -308,40 +308,88 @@ export default function InterviewPage() {
 
   function startHandsFreeInterview() {
     setError('');
+    setNotice('');
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) { setError('Hands-free voice recognition requires the latest Google Chrome.'); return; }
+    if (!Recognition) {
+      setError('Hands-free voice recognition requires Google Chrome or Microsoft Edge. Please use one of these browsers.');
+      return;
+    }
+
     autoModeRef.current = true;
     videosRef.current = {};
     setVideos({});
     setQuestionIndex(0);
+
+    const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
+    const candidateName = (candidate.name || '').trim();
+    const personalGreeting = candidateName ? candidateName + ', welcome to JobConnect AI. ' : 'Welcome to JobConnect AI. ';
+    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask you six role-related questions. Please answer naturally and clearly. I will move to the next question after you finish speaking. Are you ready to begin? Please say yes.';
+
     const recognition = new Recognition();
     recognition.lang = 'en-IN';
     recognition.continuous = true;
     recognition.interimResults = true;
-    let promptDone = false;
     let accepted = false;
+    let promptDone = false;
+    let fatalError = false;
+
+    const listenForConfirmation = () => {
+      if (!autoModeRef.current || accepted || fatalError) return;
+      try {
+        recognition.start();
+        setNotice('Listening for your confirmation. Please say “Yes” clearly.');
+      } catch {
+        // Chrome may briefly report that recognition is already starting.
+        window.setTimeout(() => {
+          if (autoModeRef.current && !accepted && !fatalError) listenForConfirmation();
+        }, 700);
+      }
+    };
+
     recognition.onresult = event => {
       if (!promptDone || accepted) return;
       let words = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) words += event.results[i][0].transcript + ' ';
-      if (/(yes|yeah|yep|ready|sure|okay|ok)/i.test(words)) {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        words += event.results[i][0].transcript + ' ';
+      }
+      if (/(^|\\s)(yes|yeah|yep|ready|sure|okay|ok)(\\s|$)/i.test(words.trim())) {
         accepted = true;
+        autoModeRef.current = true;
         recognition.stop();
-        speakText('Great. Let us begin.', () => speakText(questions[0], () => setTimeout(() => startRecording(0, true), 500)));
+        setNotice('Confirmation received. Starting your interview…');
+        speakText('Great. Let us begin.', () =>
+          speakText(questions[0], () => window.setTimeout(() => startRecording(0, true), 500))
+        );
       }
     };
-    recognition.onerror = event => { if (!accepted) { autoModeRef.current = false; setError('I could not hear your confirmation. Check your microphone and try again.'); } };
-    try {
-      recognition.start();
-      const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
-      const candidateName = (candidate.name || '').trim();
-      const personalGreeting = candidateName ? candidateName + ', welcome to JobConnect AI. ' : 'Welcome to JobConnect AI. ';
-      const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask you six role-related questions. Please answer naturally and clearly. I will move to the next question after you finish speaking. Are you ready to begin? Please say yes.';
-      speakText(briefing, () => {
-        promptDone = true;
-        setNotice('Listening for your confirmation. Say “Yes” when ready.');
-      });
-    } catch { autoModeRef.current = false; setError('Voice recognition could not start. Refresh and try again.'); }
+
+    recognition.onerror = event => {
+      if (accepted) return;
+      if (event.error === 'no-speech' || event.error === 'aborted') return;
+      fatalError = true;
+      autoModeRef.current = false;
+      const messages = {
+        'not-allowed': 'Microphone access for voice recognition is blocked. Allow microphone access for this website in your browser settings, then refresh.',
+        'service-not-allowed': 'The browser voice-recognition service is blocked. Try Google Chrome or Microsoft Edge and check your internet connection.',
+        'audio-capture': 'The browser cannot access your microphone. Close other apps using the microphone and try again.',
+        'network': 'Voice recognition could not connect. Check your internet connection and try again.'
+      };
+      setError(messages[event.error] || ('Voice recognition stopped (' + event.error + '). Please check microphone permission and try again.'));
+    };
+
+    recognition.onend = () => {
+      if (promptDone && !accepted && !fatalError && autoModeRef.current) {
+        window.setTimeout(listenForConfirmation, 600);
+      }
+    };
+
+    // Let the interviewer finish speaking before opening speech recognition.
+    // This prevents the microphone from hearing the interviewer's own prompt
+    // and avoids Chrome timing out while the prompt is playing.
+    speakText(briefing, () => {
+      promptDone = true;
+      listenForConfirmation();
+    });
   }
   function stopRecording() {
     if (recorderRef.current?.state === 'recording') {
