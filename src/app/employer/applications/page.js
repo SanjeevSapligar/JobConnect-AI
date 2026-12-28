@@ -123,7 +123,17 @@ export default function EmployerApplicationsPage() {
         }
         interviewItems.push({ ...session, recordings });
       }
-      setDossiers(current => ({ ...current, [application.id]: { candidate: candidate || {}, languages: languages || [], resumeUrl, interviews: interviewItems } }));
+      const sessionIds = (sessions || []).map(session => session.id);
+      let reports = [];
+      if (sessionIds.length) {
+        const { data, error } = await db.from('interview_assessment_reports')
+          .select('interview_session_id,assessment_status,assessed_languages,overall_assessment,language_scores,evidence_summary,assessed_at')
+          .in('interview_session_id', sessionIds);
+        if (error) throw error;
+        reports = data || [];
+      }
+      const reportMap = Object.fromEntries(reports.map(report => [report.interview_session_id, report]));
+      setDossiers(current => ({ ...current, [application.id]: { candidate: candidate || {}, languages: languages || [], resumeUrl, interviews: interviewItems.map(session => ({ ...session, assessmentReport: reportMap[session.id] || null })) } }));
     } catch (e) {
       setError('Could not open candidate dossier: ' + (e.message || 'Please try again.'));
     } finally { setDossierBusy(''); }
@@ -187,7 +197,14 @@ export default function EmployerApplicationsPage() {
                         <strong>AI interview recordings</strong>
                         {!dossier.interviews.length ? <p style={{ color: '#a9bdca' }}>No interview submitted yet.</p> : dossier.interviews.map(session => <div key={session.id} style={{ marginTop: 12, padding: 13, border: '1px solid #345064', borderRadius: 9 }}>
                           <p style={{ margin: '0 0 8px', color: '#a9bdca' }}>{session.preferred_role || 'Role not specified'} · {Math.floor((session.duration_seconds || 0) / 60)} min · {new Date(session.created_at).toLocaleString('en-IN')} · {session.status}</p>
-                          <p style={{ margin: '0 0 10px', color: '#829baa', fontSize: 12 }}>Evaluation: {session.evaluation_status}. No AI score is currently generated.</p>
+                          <p style={{ margin: '0 0 10px', color: '#829baa', fontSize: 12 }}>Interview evaluation: {session.evaluation_status}.</p>
+                          {session.assessmentReport ? (
+                            <div style={{ margin: '10px 0', padding: 12, border: '1px solid #345064', borderRadius: 8 }}>
+                              <strong>AI language & communication assessment</strong>
+                              <p style={{ color: '#a9bdca', margin: '6px 0' }}>Status: {session.assessmentReport.assessment_status.replaceAll('_', ' ')} · {session.assessmentReport.assessed_at ? new Date(session.assessmentReport.assessed_at).toLocaleString('en-IN') : 'Not timestamped'}</p>
+                              <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#d5e5ed', fontSize: 12 }}>{JSON.stringify({ languages: session.assessmentReport.assessed_languages, scores: session.assessmentReport.language_scores, observations: session.assessmentReport.overall_assessment, evidence: session.assessmentReport.evidence_summary }, null, 2)}</pre>
+                            </div>
+                          ) : <p style={{ color: '#829baa', fontSize: 12 }}>AI assessment report is pending. No score has been generated.</p>}
                           {session.recordings.map((recording, index) => <div key={index} style={{ marginTop: 12 }}>
                             <p style={{ color: '#a9bdca', margin: '0 0 7px' }}>{recording.question}</p>
                             <video controls preload="none" src={recording.url} style={{ width: '100%', maxWidth: 520, borderRadius: 8, background: '#000' }} />
