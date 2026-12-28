@@ -21,6 +21,10 @@ export default function CandidateProfile() {
   const [resumeFile, setResumeFile] = useState(null);
   const [resumeBusy, setResumeBusy] = useState(false);
   const [companyOptions, setCompanyOptions] = useState([]);
+  const [languageRows, setLanguageRows] = useState([]);
+  const [newLanguage, setNewLanguage] = useState('English');
+  const languageOptions = ['English','Hindi','Marathi','Gujarati','Bengali','Tamil','Telugu','Kannada','Malayalam','Punjabi','Odia','Urdu','Assamese','Kashmiri','Konkani','Manipuri','Nepali','Sanskrit','Sindhi','Other'];
+  const proficiencyOptions = [{ value: 'BASIC', label: 'Basic' }, { value: 'CONVERSATIONAL', label: 'Conversational' }, { value: 'GOOD', label: 'Good' }, { value: 'FLUENT', label: 'Fluent' }];
 
   useEffect(() => {
     let active = true;
@@ -28,12 +32,14 @@ export default function CandidateProfile() {
       if (!db) { setMessage('Supabase connection is not configured.'); return; }
       const { data: { user }, error: authError } = await db.auth.getUser();
       if (authError || !user) { if (active) setMessage('Please sign in to edit your candidate profile.'); return; }
-      const [{ data: profile, error: profileError }, { data: candidate, error }] = await Promise.all([
+      const [{ data: profile, error: profileError }, { data: candidate, error }, { data: savedLanguages, error: languageError }] = await Promise.all([
         db.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-        db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,preferred_companies,resume_link').eq('user_id', user.id).maybeSingle()
+        db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,preferred_companies,resume_link').eq('user_id', user.id).maybeSingle(),
+        db.from('candidate_languages').select('id,language,spoken_proficiency,written_proficiency').eq('candidate_id', user.id).order('language')
       ]);
       if (!active) return;
-      if (profileError || error) { setMessage('Could not load your saved profile: ' + (profileError?.message || error?.message)); return; }
+      if (profileError || error || languageError) { setMessage('Could not load your saved profile: ' + (profileError?.message || error?.message || languageError?.message)); return; }
+      setLanguageRows(savedLanguages || []);
       setForm(current => ({
         ...current,
         full_name: profile?.full_name || user.user_metadata?.full_name || '',
@@ -145,7 +151,31 @@ export default function CandidateProfile() {
         resume_link: form.resume_link || null
       }, { onConflict: 'user_id' });
       if (candidateError) throw candidateError;
-      setMessage('Your profile has been saved successfully.');
+      const languagePayload = languageRows.map(row => ({
+        candidate_id: user.id, language: row.language,
+        spoken_proficiency: row.spoken_proficiency,
+        written_proficiency: row.written_proficiency,
+        updated_at: new Date().toISOString()
+      }));
+      if (languagePayload.length) {
+        const { error: languageSaveError } = await db.from('candidate_languages')
+          .upsert(languagePayload, { onConflict: 'candidate_id,language' });
+        if (languageSaveError) throw languageSaveError;
+      }
+      const { data: existingLanguages, error: existingLanguageError } = await db.from('candidate_languages')
+        .select('id,language').eq('candidate_id', user.id);
+      if (existingLanguageError) throw existingLanguageError;
+      const removedIds = (existingLanguages || [])
+        .filter(row => !languageRows.some(item => item.language === row.language)).map(row => row.id);
+      if (removedIds.length) {
+        const { error: deleteLanguageError } = await db.from('candidate_languages').delete().in('id', removedIds);
+        if (deleteLanguageError) throw deleteLanguageError;
+      }
+      const { data: refreshedLanguages, error: refreshLanguageError } = await db.from('candidate_languages')
+        .select('id,language,spoken_proficiency,written_proficiency').eq('candidate_id', user.id).order('language');
+      if (refreshLanguageError) throw refreshLanguageError;
+      setLanguageRows(refreshedLanguages || []);
+      setMessage('Your profile and language preferences have been saved successfully.');
     } catch (error) {
       setMessage('Could not save profile: ' + (error.message || 'Please try again.'));
     } finally {
@@ -185,10 +215,7 @@ export default function CandidateProfile() {
           </section>
 
           <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0 }}>Career preferences</h2>
-              <a href="/candidate/languages" style={{ color: '#55d6c2', textDecoration: 'none', border: '1px solid #55d6c2', borderRadius: 8, padding: '10px 14px', fontWeight: 'bold' }}>Manage Languages →</a>
-            </div>
+            <h2 style={{ margin: 0 }}>Career preferences</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
               <label style={labelStyle}>Work experience<input name="experience" value={form.experience} onChange={update} required style={inputStyle} placeholder="Fresher / 2 years / 5+ years" /></label>
               <label style={labelStyle}>Preferred job role
@@ -213,6 +240,34 @@ export default function CandidateProfile() {
               </div> : <p style={{ color: '#a9bdca', margin: 0, fontSize: 13 }}>No approved employer companies are currently available.</p>}
             </div>}
             {form.preferred_role === 'Other' && <label style={labelStyle}>Mention your exact job role<input name="preferred_role_other" value={form.preferred_role_other} onChange={update} required style={inputStyle} placeholder="Enter your designation" /></label>}
+          </section>
+
+          <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 16 }}>
+            <div>
+              <h2 style={{ margin: 0 }}>Languages</h2>
+              <p style={{ color: '#a9bdca', margin: '8px 0 0', lineHeight: 1.5 }}>Add the languages you can use at work and select spoken and written proficiency separately.</p>
+            </div>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
+              <label style={{ ...labelStyle, flex: '1 1 240px' }}>Language
+                <select value={newLanguage} onChange={e => setNewLanguage(e.target.value)} style={inputStyle}>
+                  {languageOptions.filter(item => !languageRows.some(row => row.language === item)).map(item => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <button type="button" disabled={languageOptions.every(item => languageRows.some(row => row.language === item))} onClick={() => setLanguageRows(current => [...current, { id: null, language: newLanguage, spoken_proficiency: 'CONVERSATIONAL', written_proficiency: 'CONVERSATIONAL' }].sort((a,b) => a.language.localeCompare(b.language)))} style={{ padding: '13px 18px', border: 0, borderRadius: 9, background: '#1b9e91', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>+ Add language</button>
+            </div>
+            {languageRows.length === 0 ? <p style={{ color: '#a9bdca', margin: 0 }}>No languages added yet.</p> : <div style={{ display: 'grid', gap: 12 }}>
+              {languageRows.map((row,index) => <div key={row.id || row.language} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,1fr) repeat(2,minmax(160px,1fr)) auto', gap: 12, alignItems: 'end', border: '1px solid #345064', borderRadius: 10, padding: 14 }}>
+                <strong style={{ paddingBottom: 12 }}>{row.language}</strong>
+                <label style={labelStyle}>Spoken proficiency
+                  <select value={row.spoken_proficiency} onChange={e => setLanguageRows(current => current.map((item,i) => i === index ? { ...item, spoken_proficiency: e.target.value } : item))} style={inputStyle}>{proficiencyOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
+                </label>
+                <label style={labelStyle}>Written proficiency
+                  <select value={row.written_proficiency} onChange={e => setLanguageRows(current => current.map((item,i) => i === index ? { ...item, written_proficiency: e.target.value } : item))} style={inputStyle}>{proficiencyOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
+                </label>
+                <button type="button" onClick={() => setLanguageRows(current => current.filter((item,i) => i !== index))} style={{ padding: '11px 12px', border: '1px solid #a75a5a', borderRadius: 9, background: 'transparent', color: '#ffb5a9', cursor: 'pointer' }}>Remove</button>
+              </div>)}
+            </div>}
+            <p style={{ color: '#829baa', fontSize: 12, margin: 0 }}>These are candidate-declared levels. Language accuracy scores and recruiter verification will be separate and are not generated yet.</p>
           </section>
 
           <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 14 }}>
