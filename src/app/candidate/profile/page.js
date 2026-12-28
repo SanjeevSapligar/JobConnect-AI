@@ -39,7 +39,6 @@ export default function CandidateProfile() {
           ['experience', 'Work Experience (e.g. Fresher, 2 years)'],
           ['education', 'Highest Education'],
           ['skills', 'Skills (communication, sales, customer service...)'],
-          ['preferred_role', 'Preferred Job Role'],
           ['preferred_location', 'Preferred Job Location'],
           ['resume_link', 'Resume Link (optional)']
         ].map(([name, label]) => (
@@ -54,6 +53,30 @@ export default function CandidateProfile() {
             />
           </label>
         ))}
+
+        <label style={{display: 'grid', gap: 8}}>
+          Preferred Job Role
+          <select
+            name="preferred_role"
+            value={form.preferred_role}
+            onChange={update}
+            required
+            style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
+          >
+            <option value="">Select a job role</option>
+            <option value="Customer Service Advisor">Customer Service Advisor</option>
+            <option value="Senior Customer Service Advisor">Senior Customer Service Advisor</option>
+            <option value="Sales / Lead Generation Advisor">Sales / Lead Generation Advisor</option>
+            <option value="Collections Advisor">Collections Advisor</option>
+            <option value="Quality Analyst">Quality Analyst</option>
+            <option value="Trainer">Trainer</option>
+            <option value="Team Leader">Team Leader</option>
+            <option value="Assistant Manager">Assistant Manager</option>
+            <option value="Manager">Manager</option>
+            <option value="Senior Manager / Head">Senior Manager / Head</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
 
         <button type="submit" style={{padding: 15, border: 0, borderRadius: 8, background: '#55d6c2', color: '#071522', fontWeight: 'bold'}}>
           Save Profile
