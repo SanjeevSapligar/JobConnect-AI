@@ -167,13 +167,33 @@ export default function InterviewPage() {
         let settled = false;
         const finish = () => { if (settled) return; settled = true; window.speechSynthesis.removeEventListener('voiceschanged', finish); resolve(); };
         window.speechSynthesis.addEventListener('voiceschanged', finish);
-        window.setTimeout(finish, 1800);
+        window.setTimeout(finish, 2500);
       });
       voices = window.speechSynthesis.getVoices();
     }
-    const english = voices.filter(voice => /^en(-|$)/i.test(voice.lang));
-    const femaleName = /female|woman|zira|samantha|karen|susan|hazel|sonia|natasha|aria|jenny|heera|swara|kalpana|neerja|priya|veena|raveena|lekha|siri/i;
-    return english.find(voice => /en-IN/i.test(voice.lang) && femaleName.test(voice.name)) || english.find(voice => femaleName.test(voice.name)) || null;
+
+    // Prefer a natural-sounding Indian English female voice. Voice names vary
+    // across Windows, Chrome and Edge, so rank known Indian voices rather than
+    // selecting the first voice that happens to contain a female-sounding name.
+    const indianEnglish = voices.filter(voice => /^en-IN$/i.test(voice.lang));
+    const preferredNames = [
+      /neerja/i, /heera/i, /swara/i, /raveena/i, /veena/i,
+      /kalpana/i, /lekha/i, /priya/i, /aarti/i
+    ];
+    const femaleNames = /female|woman|zira|samantha|karen|susan|hazel|sonia|natasha|aria|jenny|neerja|heera|swara|raveena|veena|kalpana|lekha|priya|aarti/i;
+    const ranked = indianEnglish
+      .filter(voice => femaleNames.test(voice.name))
+      .map(voice => {
+        let score = 0;
+        const index = preferredNames.findIndex(pattern => pattern.test(voice.name));
+        if (index >= 0) score += 100 - index * 5;
+        if (/natural/i.test(voice.name)) score += 35;
+        if (/online/i.test(voice.name)) score += 20;
+        if (!voice.localService) score += 8;
+        return { voice, score };
+      })
+      .sort((a, b) => b.score - a.score);
+    return ranked[0]?.voice || null;
   }
 
   async function speakText(text, done) {
@@ -182,15 +202,15 @@ export default function InterviewPage() {
     const femaleVoice = await getFemaleEnglishVoice();
     if (!femaleVoice) {
       setVoiceLabel('No female English voice found on this device');
-      setError('A female English voice is not available on this device. Install an English (India) female text-to-speech voice in Windows, restart Chrome and try again.');
+      setError('An Indian-English female voice is not available on this device. For the best Indian-English female voice, use Microsoft Edge or Chrome with an English (India) female voice such as Microsoft Neerja installed and enabled in Windows voice settings.');
       return;
     }
     setVoiceLabel(femaleVoice.name + ' · ' + femaleVoice.lang);
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = femaleVoice.lang || 'en-IN';
     utterance.voice = femaleVoice;
-    utterance.rate = 0.92;
-    utterance.pitch = 1.08;
+    utterance.rate = 0.94;
+    utterance.pitch = 1.0;
     utterance.onstart = () => setAiSpeaking(true);
     utterance.onend = () => { setAiSpeaking(false); if (done) done(); };
     utterance.onerror = () => { setAiSpeaking(false); setError('The selected female voice could not play. Check Windows and Chrome voice settings.'); };
