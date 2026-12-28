@@ -259,13 +259,6 @@ export default function CandidateProfile() {
               </label>
               <label style={labelStyle}>Preferred job location<input name="preferred_location" value={form.preferred_location} onChange={update} required style={inputStyle} placeholder="City / State / Work from home" /></label>
             </div>
-            {isAdvisorRole && <div style={{ display: 'grid', gap: 10 }}>
-              <strong>Preferred Companies</strong>
-              <p style={{ color: '#a9bdca', margin: 0, fontSize: 13 }}>Select one or more approved companies where you would like to work. This is optional.</p>
-              {companyOptions.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
-                {companyOptions.map(company => <label key={company.company_name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 10, border: '1px solid #345064', borderRadius: 8, color: '#dce9ef', justifyContent: 'flex-start' }}>{company.logo_url ? <img src={company.logo_url} alt={company.company_name + ' logo'} style={{ width: 48, height: 48, objectFit: 'contain', background: '#fff', borderRadius: 8, padding: 4, flex: '0 0 48px' }} /> : <span style={{ width: 48, height: 48, flex: '0 0 48px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#173c40', color: '#55d6c2', borderRadius: 8, fontWeight: 800 }}>{company.company_name.trim().slice(0,2).toUpperCase()}</span>}<span style={{ flex: 1 }}>{company.company_name}</span><input type="checkbox" checked={form.preferred_companies.includes(company.company_name)} onChange={() => toggleCompany(company.company_name)} style={{ width: 20, height: 20, margin: 0 }} /></label>)}
-              </div> : <p style={{ color: '#a9bdca', margin: 0, fontSize: 13 }}>No approved employer companies are currently available.</p>}
-            </div>}
             {form.preferred_role === 'Other' && <label style={labelStyle}>Mention your exact job role<input name="preferred_role_other" value={form.preferred_role_other} onChange={update} required style={inputStyle} placeholder="Enter your designation" /></label>}
           </section>
 
