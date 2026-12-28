@@ -16,7 +16,6 @@ export default function TranscriptionPrototypePage() {
     setTranscript('');
     setProgress('');
     try {
-      const duration = file.size;
       setStatus('Reading the recording…');
       const bytes = await file.arrayBuffer();
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
