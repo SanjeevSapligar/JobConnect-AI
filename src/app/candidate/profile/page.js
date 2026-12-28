@@ -13,13 +13,14 @@ export default function CandidateProfile() {
   const [form, setForm] = useState({
     full_name: '', phone: '', city: '', experience: '', education: '',
     preferred_role: '', preferred_role_other: '', expertise: '',
-    preferred_location: '', resume_link: ''
+    preferred_location: '', preferred_companies: [], resume_link: ''
   });
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [resumeFile, setResumeFile] = useState(null);
   const [resumeBusy, setResumeBusy] = useState(false);
+  const [companyOptions, setCompanyOptions] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -29,7 +30,7 @@ export default function CandidateProfile() {
       if (authError || !user) { if (active) setMessage('Please sign in to edit your candidate profile.'); return; }
       const [{ data: profile, error: profileError }, { data: candidate, error }] = await Promise.all([
         db.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-        db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,resume_link').eq('user_id', user.id).maybeSingle()
+        db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,preferred_companies,resume_link').eq('user_id', user.id).maybeSingle()
       ]);
       if (!active) return;
       if (profileError || error) { setMessage('Could not load your saved profile: ' + (profileError?.message || error?.message)); return; }
@@ -43,12 +44,30 @@ export default function CandidateProfile() {
         preferred_role: candidate?.preferred_role || user.user_metadata?.preferred_role || '',
         expertise: candidate?.expertise || '',
         preferred_location: candidate?.preferred_location || '',
+        preferred_companies: Array.isArray(candidate?.preferred_companies) ? candidate.preferred_companies : [],
         resume_link: candidate?.resume_link || ''
       }));
     }
     loadProfile();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadCompanies() {
+      if (!db) return;
+      const { data, error } = await db.rpc('get_active_employer_company_names');
+      if (active && !error) setCompanyOptions((data || []).map(row => typeof row === 'string' ? row : row.company_name).filter(Boolean));
+    }
+    loadCompanies();
+    return () => { active = false; };
+  }, []);
+
+  const isAdvisorRole = ['Advisor', 'Senior Advisor', 'Customer Service Advisor', 'Senior Customer Service Advisor', 'Sales / Lead Generation Advisor', 'Collections Advisor'].includes(form.preferred_role);
+
+  function toggleCompany(company) {
+    setForm(current => ({ ...current, preferred_companies: current.preferred_companies.includes(company) ? current.preferred_companies.filter(item => item !== company) : [...current.preferred_companies, company] }));
+  }
 
   function update(e) {
     const { name, value } = e.target;
@@ -122,6 +141,7 @@ export default function CandidateProfile() {
         experience: form.experience, education: form.education,
         preferred_role: form.preferred_role === 'Other' ? form.preferred_role_other : form.preferred_role,
         expertise: form.expertise, preferred_location: form.preferred_location,
+        preferred_companies: isAdvisorRole ? form.preferred_companies : [],
         resume_link: form.resume_link || null
       }, { onConflict: 'user_id' });
       if (candidateError) throw candidateError;
@@ -182,6 +202,13 @@ export default function CandidateProfile() {
               </label>
               <label style={labelStyle}>Preferred job location<input name="preferred_location" value={form.preferred_location} onChange={update} required style={inputStyle} placeholder="City / State / Work from home" /></label>
             </div>
+            {isAdvisorRole && <div style={{ display: 'grid', gap: 10 }}>
+              <strong>Preferred Companies</strong>
+              <p style={{ color: '#a9bdca', margin: 0, fontSize: 13 }}>Select one or more approved companies where you would like to work. This is optional.</p>
+              {companyOptions.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
+                {companyOptions.map(company => <label key={company} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: 10, border: '1px solid #345064', borderRadius: 8, color: '#dce9ef' }}><input type="checkbox" checked={form.preferred_companies.includes(company)} onChange={() => toggleCompany(company)} />{company}</label>)}
+              </div> : <p style={{ color: '#a9bdca', margin: 0, fontSize: 13 }}>No approved employer companies are currently available.</p>}
+            </div>}
             {form.preferred_role === 'Other' && <label style={labelStyle}>Mention your exact job role<input name="preferred_role_other" value={form.preferred_role_other} onChange={update} required style={inputStyle} placeholder="Enter your designation" /></label>}
           </section>
 
