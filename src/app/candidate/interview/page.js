@@ -193,16 +193,20 @@ export default function InterviewPage() {
         return { voice, score };
       })
       .sort((a, b) => b.score - a.score);
-    return ranked[0]?.voice || null;
+    return { selected: ranked[0]?.voice || null, available: voices.map(voice => voice.name + ' (' + voice.lang + ')') };
   }
 
   async function speakText(text, done) {
     if (!('speechSynthesis' in window)) { setError('This browser does not support voice playback. Please use Google Chrome.'); return; }
     window.speechSynthesis.cancel();
-    const femaleVoice = await getFemaleEnglishVoice();
+    const voiceCheck = await getFemaleEnglishVoice();
+    const femaleVoice = voiceCheck?.selected;
     if (!femaleVoice) {
-      setVoiceLabel('No female English voice found on this device');
-      setError('An Indian-English female voice is not available on this device. For the best Indian-English female voice, use Microsoft Edge or Chrome with an English (India) female voice such as Microsoft Neerja installed and enabled in Windows voice settings.');
+      setVoiceLabel('Indian-English female voice not detected');
+      const available = voiceCheck?.available?.length
+        ? ' Voices currently exposed to this browser: ' + voiceCheck.available.slice(0, 12).join(', ') + (voiceCheck.available.length > 12 ? '…' : '')
+        : ' This browser returned no available speech voices.';
+      setError('The browser cannot currently access an Indian-English female voice.' + available + ' Please send this voice list so I can select the best compatible option.');
       return;
     }
     setVoiceLabel(femaleVoice.name + ' · ' + femaleVoice.lang);
