@@ -123,6 +123,13 @@ export default function InterviewPage() {
   }, []);
 
   useEffect(() => {
+    if (cameraReady && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraReady]);
+
+  useEffect(() => {
     if (!started || submitted || remaining <= 0) return;
     const timer = window.setInterval(() => {
       setRemaining(value => Math.max(0, value - 1));
@@ -314,7 +321,7 @@ export default function InterviewPage() {
             </section>
 
             <section style={panel}>
-              {!consent ? (
+              {!cameraReady ? (
                 <div style={{ maxWidth: 700, margin: '0 auto' }}>
                   <h2>Before you begin</h2>
                   <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>Please allow camera and microphone access. You will record a short video answer for each question. You may review and re-record an answer before submitting.</p>
@@ -329,7 +336,7 @@ export default function InterviewPage() {
                     <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2 }} />
                     I consent to camera and microphone recording and private storage of my interview answers for recruitment assessment.
                   </label>
-                  <button disabled={!consent} onClick={enableCamera} style={{ ...button, background: '#1b9e91', color: 'white', opacity: consent ? 1 : .5 }}> {starting ? 'Starting camera…' : 'Enable camera and microphone'} </button>
+                  <button disabled={!consent || starting} onClick={enableCamera} style={{ ...button, background: '#1b9e91', color: 'white', opacity: consent ? 1 : .5 }}> {starting ? 'Starting camera…' : 'Enable camera and microphone'} </button>
                 </div>
               ) : (
                 <>
