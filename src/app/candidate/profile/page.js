@@ -66,10 +66,6 @@ export default function CandidateProfile() {
             style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
           >
             <option value="">Select a job role</option>
-            <option value="Customer Service Advisor">Customer Service Advisor</option>
-            <option value="Senior Customer Service Advisor">Senior Customer Service Advisor</option>
-            <option value="Sales / Lead Generation Advisor">Sales / Lead Generation Advisor</option>
-            <option value="Collections Advisor">Collections Advisor</option>
             <option value="Quality Analyst">Quality Analyst</option>
             <option value="Trainer">Trainer</option>
             <option value="Team Leader">Team Leader</option>
