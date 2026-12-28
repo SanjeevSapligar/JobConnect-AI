@@ -22,4 +22,4 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.get_active_employer_company_names() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_active_employer_company_names() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_active_employer_company_names() TO authenticated, anon;
