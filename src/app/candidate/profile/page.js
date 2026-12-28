@@ -174,7 +174,7 @@ export default function CandidateProfile() {
         experience: form.experience, education: form.education,
         preferred_role: form.preferred_role === 'Other' ? form.preferred_role_other : form.preferred_role,
         expertise: form.expertise, preferred_location: form.preferred_location,
-        preferred_companies: isAdvisorRole ? form.preferred_companies : [],
+        preferred_companies: [],
         resume_link: form.resume_link || null
       }, { onConflict: 'user_id' });
       if (candidateError) throw candidateError;
