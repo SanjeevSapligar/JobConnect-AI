@@ -75,6 +75,33 @@ export default function CandidateProfile() {
     setForm(current => ({ ...current, preferred_companies: current.preferred_companies.includes(company) ? current.preferred_companies.filter(item => item !== company) : [...current.preferred_companies, company] }));
   }
 
+  async function addCandidateLanguage() {
+    setMessage('');
+    if (!db) { setMessage('Supabase connection is not configured.'); return; }
+    const { data: { user }, error: authError } = await db.auth.getUser();
+    if (authError || !user) { setMessage('Please sign in again.'); return; }
+    if (languageRows.some(row => row.language === newLanguage)) { setMessage('This language is already added.'); return; }
+    setSaving(true);
+    const { data, error } = await db.from('candidate_languages').insert({ candidate_id:user.id, language:newLanguage, spoken_proficiency:'CONVERSATIONAL', written_proficiency:'CONVERSATIONAL' }).select('id,language,spoken_proficiency,written_proficiency').single();
+    if (error) setMessage('Could not add language: ' + error.message);
+    else { setLanguageRows(current => [...current,data].sort((a,b)=>a.language.localeCompare(b.language))); setMessage(data.language + ' added successfully.'); }
+    setSaving(false);
+  }
+
+  async function updateCandidateLanguage(id, fieldName, value) {
+    const { error } = await db.from('candidate_languages').update({ [fieldName]:value, updated_at:new Date().toISOString() }).eq('id',id);
+    if (error) setMessage('Could not update language: ' + error.message);
+    else { setLanguageRows(current => current.map(row => row.id===id ? {...row,[fieldName]:value} : row)); setMessage('Language proficiency updated.'); }
+  }
+
+  async function removeCandidateLanguage(id) {
+    const row = languageRows.find(item=>item.id===id);
+    if (!row || !window.confirm('Remove ' + row.language + '?')) return;
+    const { error } = await db.from('candidate_languages').delete().eq('id',id);
+    if (error) setMessage('Could not remove language: ' + error.message);
+    else { setLanguageRows(current=>current.filter(item=>item.id!==id)); setMessage(row.language + ' removed.'); }
+  }
+
   function update(e) {
     const { name, value } = e.target;
     setForm(current => ({ ...current, [name]: value }));
@@ -253,18 +280,18 @@ export default function CandidateProfile() {
                   {languageOptions.filter(item => !languageRows.some(row => row.language === item)).map(item => <option key={item} value={item}>{item}</option>)}
                 </select>
               </label>
-              <button type="button" disabled={languageOptions.every(item => languageRows.some(row => row.language === item))} onClick={() => setLanguageRows(current => [...current, { id: null, language: newLanguage, spoken_proficiency: 'CONVERSATIONAL', written_proficiency: 'CONVERSATIONAL' }].sort((a,b) => a.language.localeCompare(b.language)))} style={{ padding: '13px 18px', border: 0, borderRadius: 9, background: '#1b9e91', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>+ Add language</button>
+              <button type="button" disabled={languageOptions.every(item => languageRows.some(row => row.language === item))} onClick={addCandidateLanguage} style={{ padding: '13px 18px', border: 0, borderRadius: 9, background: '#1b9e91', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>+ Add language</button>
             </div>
             {languageRows.length === 0 ? <p style={{ color: '#a9bdca', margin: 0 }}>No languages added yet.</p> : <div style={{ display: 'grid', gap: 12 }}>
               {languageRows.map((row,index) => <div key={row.id || row.language} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,1fr) repeat(2,minmax(160px,1fr)) auto', gap: 12, alignItems: 'end', border: '1px solid #345064', borderRadius: 10, padding: 14 }}>
                 <strong style={{ paddingBottom: 12 }}>{row.language}</strong>
                 <label style={labelStyle}>Spoken proficiency
-                  <select value={row.spoken_proficiency} onChange={e => setLanguageRows(current => current.map((item,i) => i === index ? { ...item, spoken_proficiency: e.target.value } : item))} style={inputStyle}>{proficiencyOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
+                  <select value={row.spoken_proficiency} onChange={e => updateCandidateLanguage(row.id, 'spoken_proficiency', e.target.value)} style={inputStyle}>{proficiencyOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
                 </label>
                 <label style={labelStyle}>Written proficiency
-                  <select value={row.written_proficiency} onChange={e => setLanguageRows(current => current.map((item,i) => i === index ? { ...item, written_proficiency: e.target.value } : item))} style={inputStyle}>{proficiencyOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
+                  <select value={row.written_proficiency} onChange={e => updateCandidateLanguage(row.id, 'written_proficiency', e.target.value)} style={inputStyle}>{proficiencyOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
                 </label>
-                <button type="button" onClick={() => setLanguageRows(current => current.filter((item,i) => i !== index))} style={{ padding: '11px 12px', border: '1px solid #a75a5a', borderRadius: 9, background: 'transparent', color: '#ffb5a9', cursor: 'pointer' }}>Remove</button>
+                <button type="button" onClick={() => removeCandidateLanguage(row.id)} style={{ padding: '11px 12px', border: '1px solid #a75a5a', borderRadius: 9, background: 'transparent', color: '#ffb5a9', cursor: 'pointer' }}>Remove</button>
               </div>)}
             </div>}
             <p style={{ color: '#829baa', fontSize: 12, margin: 0 }}>These are candidate-declared levels. Language accuracy scores and recruiter verification will be separate and are not generated yet.</p>
