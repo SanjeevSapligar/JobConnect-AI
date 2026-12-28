@@ -1,46 +1,38 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const db = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+const inputStyle = { padding: 13, borderRadius: 9, border: '1px solid #345064', background: '#102536', color: 'white', width: '100%', boxSizing: 'border-box' };
+const labelStyle = { display: 'grid', gap: 8, color: '#dce9ef', fontSize: 14 };
 
 export default function CandidateProfile() {
   const [form, setForm] = useState({
-    full_name: '',
-    phone: '',
-    city: '',
-    experience: '',
-    education: '',
-    preferred_role: '',
-    preferred_role_other: '',
-    expertise: '',
-    preferred_location: '',
-    resume_link: ''
+    full_name: '', phone: '', city: '', experience: '', education: '',
+    preferred_role: '', preferred_role_other: '', expertise: '',
+    preferred_location: '', resume_link: ''
   });
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [resumeFile, setResumeFile] = useState(null);
+  const [resumeBusy, setResumeBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function loadProfile() {
-      if (!db) return;
+      if (!db) { setMessage('Supabase connection is not configured.'); return; }
       const { data: { user }, error: authError } = await db.auth.getUser();
-      if (authError || !user) {
-        if (active) setMessage('Please sign in to edit your candidate profile.');
-        return;
-      }
-      const [{ data: profile }, { data: candidate, error }] = await Promise.all([
+      if (authError || !user) { if (active) setMessage('Please sign in to edit your candidate profile.'); return; }
+      const [{ data: profile, error: profileError }, { data: candidate, error }] = await Promise.all([
         db.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
         db.from('candidates').select('phone,city,experience,education,preferred_role,expertise,preferred_location,resume_link').eq('user_id', user.id).maybeSingle()
       ]);
       if (!active) return;
-      if (error) {
-        setMessage('Could not load your saved profile: ' + error.message);
-        return;
-      }
+      if (profileError || error) { setMessage('Could not load your saved profile: ' + (profileError?.message || error?.message)); return; }
       setForm(current => ({
         ...current,
         full_name: profile?.full_name || user.user_metadata?.full_name || '',
@@ -59,40 +51,80 @@ export default function CandidateProfile() {
   }, []);
 
   function update(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm(current => ({ ...current, [name]: value }));
+  }
+
+  const completion = useMemo(() => {
+    const fields = ['full_name', 'phone', 'city', 'experience', 'education', 'preferred_role', 'expertise', 'preferred_location', 'resume_link'];
+    return Math.round(fields.filter(field => String(form[field] || '').trim()).length / fields.length * 100);
+  }, [form]);
+
+  async function uploadResume() {
+    setMessage('');
+    if (!db) { setMessage('Supabase connection is not configured.'); return; }
+    if (!resumeFile) { setMessage('Choose a resume file first.'); return; }
+    const allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    const extOk = /\.(pdf|doc|docx)$/i.test(resumeFile.name);
+    if ((!allowed.includes(resumeFile.type) && !extOk) || resumeFile.size > 5 * 1024 * 1024) {
+      setMessage('Please upload a PDF, DOC or DOCX file up to 5 MB.');
+      return;
+    }
+    setUploading(true);
+    try {
+      const { data: { user }, error: authError } = await db.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error('Please sign in again before uploading.');
+      const safeName = resumeFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = user.id + '/' + Date.now() + '-' + safeName;
+      const { error } = await db.storage.from('candidate-resumes').upload(path, resumeFile, {
+        upsert: true, contentType: resumeFile.type || 'application/octet-stream'
+      });
+      if (error) throw error;
+      setForm(current => ({ ...current, resume_link: path }));
+      setResumeFile(null);
+      setMessage('Resume uploaded. Click Save Profile to store it with your profile.');
+    } catch (error) {
+      setMessage('Resume upload failed: ' + (error.message || 'Please try again.'));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function viewResume() {
+    if (!db || !form.resume_link) return;
+    setResumeBusy(true);
+    try {
+      const { data, error } = await db.storage.from('candidate-resumes').createSignedUrl(form.resume_link, 60);
+      if (error) throw error;
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      setMessage('Could not open resume: ' + (error.message || 'Please try again.'));
+    } finally {
+      setResumeBusy(false);
+    }
   }
 
   async function submit(e) {
     e.preventDefault();
     setMessage('');
-    if (!db) {
-      setMessage('Supabase connection is not configured. Please check the Vercel environment variables.');
-      return;
-    }
+    if (!db) { setMessage('Supabase connection is not configured. Please check the Vercel environment variables.'); return; }
     setSaving(true);
     try {
       const { data: { user }, error: authError } = await db.auth.getUser();
       if (authError) throw authError;
       if (!user) throw new Error('Please sign in again to save your profile.');
-
       const { error: profileError } = await db.from('profiles')
-        .update({ full_name: form.full_name })
-        .eq('id', user.id);
+        .update({ full_name: form.full_name }).eq('id', user.id);
       if (profileError) throw profileError;
-
       const { error: candidateError } = await db.from('candidates').upsert({
-        user_id: user.id,
-        phone: form.phone,
-        city: form.city,
-        experience: form.experience,
-        education: form.education,
+        user_id: user.id, phone: form.phone, city: form.city,
+        experience: form.experience, education: form.education,
         preferred_role: form.preferred_role === 'Other' ? form.preferred_role_other : form.preferred_role,
-        expertise: form.expertise,
-        preferred_location: form.preferred_location,
+        expertise: form.expertise, preferred_location: form.preferred_location,
         resume_link: form.resume_link || null
       }, { onConflict: 'user_id' });
       if (candidateError) throw candidateError;
-
       setMessage('Your profile has been saved successfully.');
     } catch (error) {
       setMessage('Could not save profile: ' + (error.message || 'Please try again.'));
@@ -102,77 +134,74 @@ export default function CandidateProfile() {
   }
 
   return (
-    <main style={{maxWidth: 850, margin: '50px auto', padding: 24, color: '#eef6fa'}}>
-      <h1 style={{color: '#55d6c2'}}>Candidate Profile</h1>
-      <p>Build your professional profile to discover suitable BPO opportunities.</p>
+    <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', padding: '36px 20px', fontFamily: 'Arial,sans-serif' }}>
+      <div style={{ maxWidth: 920, margin: '0 auto' }}>
+        <a href="/candidate/dashboard" style={{ color: '#55d6c2', textDecoration: 'none' }}>← Back to Candidate Dashboard</a>
+        <header style={{ margin: '24px 0' }}>
+          <p style={{ color: '#55d6c2', letterSpacing: 2, fontSize: 13 }}>CANDIDATE WORKSPACE</p>
+          <h1 style={{ color: '#55d6c2', marginBottom: 8 }}>My Profile</h1>
+          <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>Build your profile so JobConnect can identify relevant opportunities and help employers understand your experience.</p>
+        </header>
 
-      <form onSubmit={submit} style={{display: 'grid', gap: 18}}>
-        {[
-          ['full_name', 'Full Name'],
-          ['phone', 'Mobile Number'],
-          ['city', 'Current City'],
-          ['experience', 'Work Experience (e.g. Fresher, 2 years)'],
-          ['education', 'Highest Education'],
-          ['preferred_location', 'Preferred Job Location'],
-          ['resume_link', 'Resume Link (optional)']
-        ].map(([name, label]) => (
-          <label key={name} style={{display: 'grid', gap: 8}}>
-            {label}
-            <input
-              name={name}
-              value={form[name]}
-              onChange={update}
-              required={name !== 'resume_link'}
-              style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
-            />
-          </label>
-        ))}
+        <section style={{ background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 20, marginBottom: 22 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 10 }}>
+            <strong>Profile completion</strong><strong style={{ color: '#55d6c2' }}>{completion}%</strong>
+          </div>
+          <div style={{ height: 9, background: '#071522', borderRadius: 20, overflow: 'hidden' }}>
+            <div style={{ width: completion + '%', height: '100%', background: '#55d6c2', borderRadius: 20, transition: 'width .2s' }} />
+          </div>
+          <p style={{ color: '#a9bdca', fontSize: 13, marginBottom: 0 }}>Complete the sections below and upload your latest resume.</p>
+        </section>
 
-        <label style={{display: 'grid', gap: 8}}>
-          Preferred Job Role
-          <select name="preferred_role" value={form.preferred_role} onChange={update} required
-            style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}>
-            <option value="">Select a job role</option>
-            <option value="Fresher">Fresher</option>
-            <option value="Advisor">Advisor</option>
-            <option value="Senior Advisor">Senior Advisor</option>
-            <option value="Quality Analyst">Quality Analyst</option>
-            <option value="Trainer">Trainer</option>
-            <option value="Team Leader">Team Leader</option>
-            <option value="Assistant Manager">Assistant Manager</option>
-            <option value="Manager">Manager</option>
-            <option value="Senior Manager / Head">Senior Manager / Head</option>
-            <option value="Other">Other</option>
-          </select>
-        </label>
+        <form onSubmit={submit} style={{ display: 'grid', gap: 20 }}>
+          <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 16 }}>
+            <h2 style={{ margin: 0 }}>Personal information</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
+              <label style={labelStyle}>Full name<input name="full_name" value={form.full_name} onChange={update} required style={inputStyle} placeholder="Your full name" /></label>
+              <label style={labelStyle}>Mobile number<input name="phone" value={form.phone} onChange={update} required style={inputStyle} placeholder="10-digit mobile number" inputMode="tel" /></label>
+              <label style={labelStyle}>Current city<input name="city" value={form.city} onChange={update} required style={inputStyle} placeholder="City" /></label>
+              <label style={labelStyle}>Highest education<input name="education" value={form.education} onChange={update} required style={inputStyle} placeholder="Degree / qualification" /></label>
+            </div>
+          </section>
 
-        {form.preferred_role === 'Other' && (
-          <label style={{display: 'grid', gap: 8}}>
-            Mention your exact job role
-            <input name="preferred_role_other" value={form.preferred_role_other} onChange={update} required
-              placeholder="Enter your exact designation"
-              style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}} />
-          </label>
-        )}
+          <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 16 }}>
+            <h2 style={{ margin: 0 }}>Career preferences</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
+              <label style={labelStyle}>Work experience<input name="experience" value={form.experience} onChange={update} required style={inputStyle} placeholder="Fresher / 2 years / 5+ years" /></label>
+              <label style={labelStyle}>Preferred job role
+                <select name="preferred_role" value={form.preferred_role} onChange={update} required style={inputStyle}>
+                  <option value="">Select a job role</option>
+                  {['Fresher','Advisor','Senior Advisor','Quality Analyst','Trainer','Team Leader','Assistant Manager','Manager','Senior Manager / Head','Other'].map(role => <option key={role} value={role}>{role}</option>)}
+                </select>
+              </label>
+              <label style={labelStyle}>Area of expertise
+                <select name="expertise" value={form.expertise} onChange={update} required style={inputStyle}>
+                  <option value="">Select expertise</option>
+                  {['Collections','Sales','Customer Service','Technical Support','Back Office / Non-Voice','Training','Quality','Operations','Recruitment'].map(item => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <label style={labelStyle}>Preferred job location<input name="preferred_location" value={form.preferred_location} onChange={update} required style={inputStyle} placeholder="City / State / Work from home" /></label>
+            </div>
+            {form.preferred_role === 'Other' && <label style={labelStyle}>Mention your exact job role<input name="preferred_role_other" value={form.preferred_role_other} onChange={update} required style={inputStyle} placeholder="Enter your designation" /></label>}
+          </section>
 
-        <label style={{display: 'grid', gap: 8}}>
-          Area of Expertise
-          <select name="expertise" value={form.expertise} onChange={update} required
-            style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}>
-            <option value="">Select your area of expertise</option>
-            <option value="Collections">Collections</option>
-            <option value="Sales">Sales</option>
-            <option value="Customer Service">Customer Service</option>
-          </select>
-        </label>
+          <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 14 }}>
+            <h2 style={{ margin: 0 }}>Resume</h2>
+            <p style={{ color: '#a9bdca', margin: 0 }}>Upload your latest resume in PDF, DOC or DOCX format (maximum 5 MB).</p>
+            <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => setResumeFile(e.target.files?.[0] || null)} style={{ ...inputStyle, padding: 10 }} />
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button type="button" onClick={uploadResume} disabled={!resumeFile || uploading} style={{ padding: '12px 18px', border: 0, borderRadius: 8, background: '#1b9e91', color: 'white', fontWeight: 'bold', cursor: 'pointer', opacity: !resumeFile || uploading ? .6 : 1 }}>{uploading ? 'Uploading…' : 'Upload Resume'}</button>
+              {form.resume_link && <button type="button" onClick={viewResume} disabled={resumeBusy} style={{ padding: '12px 18px', border: '1px solid #55d6c2', borderRadius: 8, background: 'transparent', color: '#55d6c2', cursor: 'pointer' }}>{resumeBusy ? 'Opening…' : 'View Uploaded Resume'}</button>}
+            </div>
+            {form.resume_link && <small style={{ color: '#a9bdca' }}>A resume is attached to your profile.</small>}
+          </section>
 
-        <button type="submit" disabled={saving}
-          style={{padding: 15, border: 0, borderRadius: 8, background: '#55d6c2', color: '#071522', fontWeight: 'bold', opacity: saving ? 0.7 : 1}}>
-          {saving ? 'Saving...' : 'Save Profile'}
-        </button>
-      </form>
+          <button type="submit" disabled={saving} style={{ padding: 15, border: 0, borderRadius: 9, background: '#55d6c2', color: '#071522', fontWeight: 'bold', fontSize: 16, cursor: 'pointer', opacity: saving ? .7 : 1 }}>{saving ? 'Saving profile…' : 'Save Profile'}</button>
+        </form>
 
-      {message && <p role="status" style={{color: '#55d6c2'}}>{message}</p>}
+        {message && <p role="status" style={{ marginTop: 18, padding: 14, borderRadius: 9, background: '#102638', border: '1px solid #345064', color: '#55d6c2', lineHeight: 1.5 }}>{message}</p>}
+        <footer style={{ marginTop: 30, color: '#829baa', fontSize: 13 }}>JobConnect AI · Candidate-first recruitment · India</footer>
+      </div>
     </main>
   );
 }
