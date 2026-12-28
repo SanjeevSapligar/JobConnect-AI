@@ -16,10 +16,10 @@ export default function CandidateDashboard() {
   ];
 
   const cards = [
-    ['Profile Completion', 'Complete your profile', 'Add experience, education and skills.'],
+    ['Profile', 'Complete your profile', 'Add your contact details, education, experience, skills and preferred roles.'],
     ['AI Interview', 'Not started', 'Complete your live AI interview to build your candidate profile.'],
-    ['Job Matches', 'Coming soon', 'Relevant BPO opportunities will appear here.'],
-    ['Applications', 'No applications yet', 'Track your applications and interview progress.']
+    ['AI Job Matching', 'Preparing your matches', 'Complete your profile so matching can use your skills, experience and preferred role.'],
+    ['Applications', 'No applications yet', 'Your submitted applications and interview progress will appear here.']
   ];
 
   return (
@@ -65,7 +65,7 @@ export default function CandidateDashboard() {
           </>
         )}
 
-        {tab==='My Profile' && <p>Candidate profile, contact details, education, work experience, skills and preferred job roles will be managed here.</p>}
+        {tab==='My Profile' && <div><p>Complete your contact details, education, work experience, skills and preferred job preferences.</p><a href="/candidate/profile" style={{display:'inline-block',padding:'13px 20px',background:'#1b9e91',color:'#fff',borderRadius:8,textDecoration:'none',fontWeight:'bold',marginTop:12}}>Open My Profile →</a></div>}
 
       {tab==='AI Interview' && (
   <div>
