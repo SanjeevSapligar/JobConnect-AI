@@ -309,7 +309,9 @@ export default function InterviewPage() {
     try {
       recognition.start();
       const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
-      const briefing = 'Welcome to JobConnect AI. Based on your selected expertise in ' + expertiseLabel + ', we will conduct a short mock call relevant to your experience. This will help us understand how you handle customer conversations, resolve situations and communicate clearly. We will assess your call handling and communication skills. Are you ready to begin? Please say yes.';
+      const candidateName = (candidate.name || '').trim();
+      const personalGreeting = candidateName ? candidateName + ', welcome to JobConnect AI. ' : 'Welcome to JobConnect AI. ';
+      const briefing = personalGreeting + 'I am Aanya, your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask you six role-related questions. Please answer naturally and clearly. I will move to the next question after you finish speaking. Are you ready to begin? Please say yes.';
       speakText(briefing, () => {
         promptDone = true;
         setNotice('Listening for your confirmation. Say “Yes” when ready.');
@@ -387,6 +389,17 @@ export default function InterviewPage() {
 
   return (
     <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', padding: '30px 18px', fontFamily: 'Arial,sans-serif' }}>
+      <style jsx>{`
+        .jc-interviewer-avatar{position:relative;width:100%;max-width:280px;height:260px;overflow:hidden;border-radius:18px;background:#102638;border:1px solid #29475b;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+        .jc-interviewer-avatar img{width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block}
+        .jc-interviewer-avatar:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 65%,rgba(7,21,34,.38))}
+        .jc-avatar-live{position:absolute;z-index:2;left:12px;bottom:12px;padding:5px 9px;border-radius:20px;background:rgba(7,21,34,.82);color:#bdf6e8;font-size:10px;letter-spacing:1px;font-weight:800}
+        .jc-interviewer-avatar.is-speaking{animation:jc-speaking-glow 1.4s ease-in-out infinite}
+        .jc-interviewer-avatar.is-speaking img{animation:jc-speaking-frame 1.4s ease-in-out infinite}
+        @keyframes jc-speaking-glow{0%,100%{box-shadow:0 0 0 0 rgba(85,214,194,.08)}50%{box-shadow:0 0 0 5px rgba(85,214,194,.22)}}
+        @keyframes jc-speaking-frame{0%,100%{transform:scale(1)}50%{transform:scale(1.012)}}
+        @media(max-width:600px){.jc-interviewer-avatar{max-width:100%;height:280px}}
+      `}</style>
       <div style={{ maxWidth: 1050, margin: '0 auto' }}>
         <a href="/candidate/dashboard" style={{ color: '#55d6c2', textDecoration: 'none' }}>← Back to Candidate Dashboard</a>
         <header style={{ margin: '24px 0' }}>
@@ -447,10 +460,13 @@ export default function InterviewPage() {
                       <p style={{ color: cameraReady ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{cameraReady ? 'Camera and microphone ready' : 'Camera not connected'}</p>
                     </div>
                     <div style={{ ...panel, background: '#0b2030', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
-                      <div style={{ width: 76, height: 76, borderRadius: 50, display: 'grid', placeItems: 'center', background: '#173c40', color: '#55d6c2', fontSize: 30 }}>AI</div>
-                      <strong style={{ marginTop: 14 }}>JobConnect Interviewer</strong>
-                      <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>The interviewer asks if you are ready. Say “Yes” to begin. Answers record automatically and a 2–3 second pause moves to the next question.</p>
-                      <span style={{ color: aiSpeaking ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{aiSpeaking ? 'Speaking…' : 'Ready to listen'}</span>
+                      <div className={`jc-interviewer-avatar ${aiSpeaking ? 'is-speaking' : ''}`} aria-label="Female AI interviewer">
+                        <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=640&q=85" alt="JobConnect female AI interviewer" />
+                        <span className="jc-avatar-live">{aiSpeaking ? 'SPEAKING' : 'READY'}</span>
+                      </div>
+                      <strong style={{ marginTop: 14 }}>Aanya · Your JobConnect Interviewer</strong>
+                      <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>Aanya will welcome you, introduce your selected expertise, ask each question in Indian English and guide you through the interview. Your answers record automatically; a short pause moves to the next question.</p>
+                      <span style={{ color: aiSpeaking ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{aiSpeaking ? 'Aanya is speaking…' : 'Aanya is ready to listen'}</span>
                     </div>
                   </div>
                   {error && <p role="alert" style={{ color: '#ffb5a9', background: '#43252a', padding: 12, borderRadius: 8, marginTop: 16 }}>{error}</p>}
