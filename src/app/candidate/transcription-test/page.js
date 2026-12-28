@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 export default function TranscriptionPrototypePage() {
   const [file, setFile] = useState(null);
@@ -9,7 +9,6 @@ export default function TranscriptionPrototypePage() {
   const [transcript, setTranscript] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
-  const transcriberRef = useRef(null);
 
   async function transcribe() {
     if (!file || busy) return;
@@ -17,76 +16,57 @@ export default function TranscriptionPrototypePage() {
     setTranscript('');
     setProgress('');
     try {
-      setStatus('Loading the open-source speech model. The first download may take time; it will be cached by your browser.');
-      if (!transcriberRef.current) {
-        const { pipeline, env } = await import('@huggingface/transformers');
-        env.allowLocalModels = false;
-        env.useBrowserCache = true;
-        transcriberRef.current = await pipeline(
-          'automatic-speech-recognition',
-          'Xenova/whisper-tiny',
-          {
-            dtype: 'q8',
-            device: 'wasm',
-            progress_callback: event => {
-              if (event.status === 'progress' && event.file) {
-                setProgress(event.file + ' · ' + Math.round(event.progress || 0) + '%');
-              } else if (event.status) {
-                setProgress(event.status);
-              }
-            }
-          }
-        );
-      }
-
-      setStatus('Preparing audio locally in this browser…');
+      const duration = file.size;
+      setStatus('Reading the recording…');
       const bytes = await file.arrayBuffer();
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) throw new Error('This browser does not support audio decoding.');
       const context = new AudioContextClass();
       const decoded = await context.decodeAudioData(bytes.slice(0));
-      const mono = new Float32Array(decoded.length);
-      for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
-        const data = decoded.getChannelData(channel);
-        for (let i = 0; i < data.length; i++) mono[i] += data[i] / decoded.numberOfChannels;
-      }
+      if (decoded.duration > 600) throw new Error('Please use a recording of 10 minutes or less.');
+      setStatus('Preparing audio using browser audio processing…');
       const targetRate = 16000;
-      const outputLength = Math.floor(mono.length * targetRate / decoded.sampleRate);
-      const audio = new Float32Array(outputLength);
-      const ratio = decoded.sampleRate / targetRate;
-      for (let i = 0; i < outputLength; i++) {
-        const position = i * ratio;
-        const left = Math.floor(position);
-        const right = Math.min(left + 1, mono.length - 1);
-        const fraction = position - left;
-        audio[i] = mono[left] * (1 - fraction) + mono[right] * fraction;
-      }
+      const outputLength = Math.ceil(decoded.duration * targetRate);
+      const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OfflineContext) throw new Error('This browser does not support background audio resampling.');
+      const offline = new OfflineContext(1, outputLength, targetRate);
+      const source = offline.createBufferSource();
+      source.buffer = decoded;
+      source.connect(offline.destination);
+      source.start(0);
+      const rendered = await offline.startRendering();
       await context.close();
-
-      const durationSeconds = audio.length / targetRate;
-      if (durationSeconds > 600) {
-        throw new Error('Please use a recording of 10 minutes or less.');
-      }
-      const segmentSeconds = 85;
-      const segmentSamples = segmentSeconds * targetRate;
-      const totalSegments = Math.ceil(audio.length / segmentSamples);
-      const transcriptParts = [];
-      const options = { sampling_rate: targetRate, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 };
-      if (language !== 'auto') options.language = language;
-      for (let index = 0; index < totalSegments; index++) {
-        const start = index * segmentSamples;
-        const end = Math.min(start + segmentSamples, audio.length);
-        const segment = audio.slice(start, end);
-        setStatus(`Transcribing segment ${index + 1} of ${totalSegments} locally… Please keep this tab open.`);
-        const result = await transcriberRef.current(segment, options);
-        const text = (result?.text || '').trim();
-        if (text) transcriptParts.push(text);
-      }
-      setTranscript(transcriptParts.join('\\n\\n') || 'No transcript was returned. Please try a clearer recording.');
-      setStatus(`Transcription finished. Processed ${totalSegments} segment(s). Please compare the text with what was actually spoken.`);
+      const audio = new Float32Array(rendered.getChannelData(0));
+      setStatus('Starting background transcription. You can continue using this page…');
+      const worker = new Worker(new URL('./transcription.worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = event => {
+        const data = event.data || {};
+        if (data.type === 'status') setStatus(data.message);
+        if (data.type === 'progress') {
+          const p = data.progress;
+          if (p?.status === 'progress' && p.file) setProgress(p.file + ' · ' + Math.round(p.progress || 0) + '%');
+          else if (p?.status) setProgress(p.status);
+        }
+        if (data.type === 'done') {
+          setTranscript(data.text || 'No transcript was returned. Please try a clearer recording.');
+          setStatus('Transcription finished. Processed ' + data.total + ' segment(s). Please compare the text with what was actually spoken.');
+          worker.terminate();
+          setBusy(false);
+        }
+        if (data.type === 'error') {
+          setStatus('Could not transcribe this clip: ' + data.message);
+          worker.terminate();
+          setBusy(false);
+        }
+      };
+      worker.onerror = error => {
+        setStatus('Background transcription failed: ' + (error.message || 'Worker error'));
+        worker.terminate();
+        setBusy(false);
+      };
+      worker.postMessage({ audio, language }, [audio.buffer]);
     } catch (error) {
       setStatus('Could not transcribe this clip: ' + (error?.message || 'Unknown error'));
-    } finally {
       setBusy(false);
     }
   }
