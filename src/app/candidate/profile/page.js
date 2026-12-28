@@ -12,6 +12,7 @@ export default function CandidateProfile() {
     skills: '',
     preferred_role: '',
     preferred_role_other: '',
+    expertise: '',
     preferred_location: '',
     resume_link: ''
   });
@@ -76,6 +77,22 @@ export default function CandidateProfile() {
             <option value="Manager">Manager</option>
             <option value="Senior Manager / Head">Senior Manager / Head</option>
             <option value="Other">Other</option>
+          </select>
+        </label>
+
+        <label style={{display: 'grid', gap: 8}}>
+          Area of Expertise
+          <select
+            name="expertise"
+            value={form.expertise}
+            onChange={update}
+            required
+            style={{padding: 14, borderRadius: 8, border: '1px solid #345064', background: '#102536', color: 'white'}}
+          >
+            <option value="">Select your area of expertise</option>
+            <option value="Collections">Collections</option>
+            <option value="Sales">Sales</option>
+            <option value="Customer Service">Customer Service</option>
           </select>
         </label>
 
