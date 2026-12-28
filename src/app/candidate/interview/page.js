@@ -69,6 +69,134 @@ function getQuestionSet(role = '', expertise = '') {
   return questionSets.general;
 }
 
+
+const translatedQuestionSets = {
+  advisor: {
+    hindi: [
+      'कृपया अपना परिचय दें और ग्राहक से सीधे जुड़कर काम करने का अपना अनुभव बताएं।',
+      'यदि कोई ग्राहक अपनी समस्या हल न होने के कारण नाराज़ है, तो आप उससे बातचीत कैसे संभालेंगे?',
+      'समाधान बताने से पहले ग्राहक की वास्तविक ज़रूरत समझने के लिए आप कौन-से सवाल पूछेंगे?',
+      'किसी मुश्किल ग्राहक को संभालने या सेवा संबंधी समस्या हल करने का अपना अनुभव बताएं।',
+      'बातचीत को स्पष्ट और पेशेवर रखते हुए सही जानकारी देना आप कैसे सुनिश्चित करेंगे?',
+      'आप इस एडवाइज़र भूमिका के लिए उपयुक्त क्यों हैं और आगे क्या सीखना चाहेंगे?'
+    ],
+    hinglish: [
+      'Please apna introduction dijiye aur customers ke saath kaam karne ka experience batayiye.',
+      'Agar customer issue resolve na hone ki wajah se upset hai, toh aap conversation kaise handle karenge?',
+      'Solution suggest karne se pehle customer ki actual need samajhne ke liye aap kya questions poochhenge?',
+      'Kisi difficult customer ko handle karne ya service problem solve karne ka example dijiye.',
+      'Conversation ko clear aur professional rakhte hue accurate information kaise denge?',
+      'Aap Advisor role ke liye suitable kyun hain aur aage kya seekhna chahenge?'
+    ]
+  },
+  sales: {
+    hindi: [
+      'कृपया अपना परिचय दें और सेल्स या लीड जनरेशन का अपना अनुभव बताएं।',
+      'शुरुआत में रुचि न दिखाने वाले ग्राहक के साथ आप अच्छा संबंध कैसे बनाएंगे?',
+      'यदि कोई संभावित ग्राहक कहता है कि उत्पाद बहुत महंगा है, तो आप क्या जवाब देंगे?',
+      'उत्पाद या सेवा सुझाने से पहले ग्राहक की ज़रूरत कैसे पहचानेंगे?',
+      'किसी लक्ष्य को हासिल करने के अपने अनुभव और अपनाए गए तरीके के बारे में बताएं।',
+      'ग्राहक पर दबाव डाले बिना आप लीड का फॉलो-अप कैसे करेंगे?'
+    ],
+    hinglish: [
+      'Please apna introduction dijiye aur sales ya lead generation ka experience batayiye.',
+      'Jo customer shuru mein interested nahi hai, uske saath rapport kaise build karenge?',
+      'Agar prospect kahe ki product bahut expensive hai, toh aap kya jawab denge?',
+      'Product ya service recommend karne se pehle customer ki need kaise identify karenge?',
+      'Kisi target ko achieve karne ka experience aur apna approach batayiye.',
+      'Customer par pressure dale bina lead ka follow-up kaise karenge?'
+    ]
+  },
+  collections: {
+    hindi: [
+      'कृपया अपना परिचय दें और कलेक्शन या पेमेंट फॉलो-अप का अनुभव बताएं।',
+      'यदि ग्राहक आज पूरी राशि का भुगतान नहीं कर सकता, तो आप उससे कैसे बात करेंगे?',
+      'पेमेंट रिमाइंडर के दौरान ग्राहक नाराज़ हो जाए, तो आप कॉल कैसे संभालेंगे?',
+      'रिकवरी लक्ष्य और ग्राहक के सम्मानजनक एवं नियमों के अनुरूप व्यवहार में संतुलन कैसे रखेंगे?',
+      'भुगतान न होने का कारण समझने और खाते की पुष्टि करने के लिए आप क्या कदम उठाएंगे?',
+      'फॉलो-अप की योजना और कॉल नोट्स को सही रखने का तरीका बताएं।'
+    ],
+    hinglish: [
+      'Please apna introduction dijiye aur collections ya payment follow-up ka experience batayiye.',
+      'Agar customer aaj full payment nahi kar sakta, toh aap usse kaise baat karenge?',
+      'Payment reminder ke dauran customer gussa ho jaye, toh call kaise handle karenge?',
+      'Recovery targets aur customer ke saath respectful, compliant behaviour mein balance kaise rakhenge?',
+      'Payment pending hone ka reason samajhne aur account verify karne ke liye kya steps lenge?',
+      'Follow-ups plan karne aur accurate call notes maintain karne ka tareeka batayiye.'
+    ]
+  },
+  leadership: {
+    hindi: [
+      'कृपया अपना परिचय दें और टीम या ऑपरेशंस लीडरशिप का अनुभव बताएं।',
+      'लगातार दो सप्ताह से कम प्रदर्शन कर रहे एडवाइज़र की मदद कैसे करेंगे?',
+      'कस्टमर एक्सपीरियंस, उत्पादकता और अनुपालन के लक्ष्यों में संतुलन कैसे बनाएंगे?',
+      'प्रक्रिया में किए गए किसी सुधार या प्रस्तावित सुधार के बारे में बताएं।',
+      'टीम के दो सदस्यों के बीच मतभेद हो तो आप कैसे संभालेंगे?',
+      'इस भूमिका में आपके पहले 30 दिनों की प्राथमिकताएं क्या होंगी?'
+    ],
+    hinglish: [
+      'Please apna introduction dijiye aur team ya operations leadership ka experience batayiye.',
+      'Agar kisi advisor ki performance lagatar do weeks se down hai, toh aap usse kaise support karenge?',
+      'Customer experience, productivity aur compliance targets mein balance kaise rakhenge?',
+      'Kisi process improvement ke baare mein batayiye jo aapne kiya ya karna chahenge.',
+      'Team ke do members ke beech disagreement ho toh aap kaise handle karenge?',
+      'Is role mein aapke first 30 days ke key focus areas kya honge?'
+    ]
+  },
+  quality: {
+    hindi: [
+      'कृपया अपना परिचय दें और क्वालिटी, ट्रेनिंग या प्रोसेस का अनुभव बताएं।',
+      'आप निष्पक्ष और प्रमाण-आधारित कॉल ऑडिट कैसे करेंगे?',
+      'यदि कोई एडवाइज़र आपके ऑडिट निष्कर्ष से सहमत नहीं है, तो कैलिब्रेशन कैसे करेंगे?',
+      'बार-बार होने वाली गंभीर गलतियों का मूल कारण कैसे पहचानेंगे?',
+      'क्वालिटी ऑब्जर्वेशन को प्रभावी कोचिंग प्लान में कैसे बदलेंगे?',
+      'लगातार सुधार मापने के लिए आप किन मेट्रिक्स का उपयोग करेंगे?'
+    ],
+    hinglish: [
+      'Please apna introduction dijiye aur quality, training ya process ka experience batayiye.',
+      'Aap fair aur evidence-based call audit kaise conduct karenge?',
+      'Agar advisor audit finding se agree nahi karta, toh calibration kaise handle karenge?',
+      'Repeated fatal errors ka root cause kaise identify karenge?',
+      'Quality observations ko effective coaching plan mein kaise convert karenge?',
+      'Sustainable improvement measure karne ke liye kaunse metrics use karenge?'
+    ]
+  },
+  general: {
+    hindi: [
+      'कृपया अपना परिचय दें और अपने काम से जुड़ा अनुभव बताएं।',
+      'इस भूमिका और इस उद्योग में आपकी रुचि क्यों है?',
+      'किसी चुनौतीपूर्ण स्थिति और उसे संभालने के तरीके के बारे में बताएं।',
+      'जब आपके पास कई प्राथमिकताएं हों, तो आप अपना काम कैसे व्यवस्थित करते हैं?',
+      'आपकी काम से जुड़ी सबसे मजबूत क्षमताएं क्या हैं और आप किसमें सुधार कर रहे हैं?',
+      'किसी नियोक्ता को इस अवसर के लिए आपको क्यों चुनना चाहिए?'
+    ],
+    hinglish: [
+      'Please apna introduction dijiye aur apna relevant work experience batayiye.',
+      'Is role aur industry mein aapki interest kyun hai?',
+      'Kisi challenging situation aur usse handle karne ka example dijiye.',
+      'Jab multiple priorities hoti hain, toh aap apna work kaise organise karte hain?',
+      'Aapki strongest work-related skills kya hain aur kis area mein improvement kar rahe hain?',
+      'Employer ko is opportunity ke liye aapko consider kyun karna chahiye?'
+    ]
+  }
+};
+
+function getQuestionCategory(role = '', expertise = '') {
+  const value = (role + ' ' + expertise).toLowerCase();
+  if (/sales|lead generation/.test(value)) return 'sales';
+  if (/collection/.test(value)) return 'collections';
+  if (/quality|trainer/.test(value)) return 'quality';
+  if (/team leader|supervisor|manager|head|assistant manager/.test(value)) return 'leadership';
+  if (/advisor|customer service|customer experience/.test(value)) return 'advisor';
+  return 'general';
+}
+
+function getLocalizedQuestions(role, expertise, language) {
+  const category = getQuestionCategory(role, expertise);
+  if (language === 'english') return questionSets[category];
+  return translatedQuestionSets[category][language] || questionSets[category];
+}
+
 function formatTime(total) {
   const minutes = Math.floor(total / 60).toString().padStart(2, '0');
   const seconds = (total % 60).toString().padStart(2, '0');
@@ -110,6 +238,7 @@ export default function InterviewPage() {
   const repeatRequestedRef = useRef(false);
 
   const [candidate, setCandidate] = useState({ role: '', expertise: '' });
+  const [interviewLanguage, setInterviewLanguage] = useState('english');
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [consent, setConsent] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -127,7 +256,7 @@ export default function InterviewPage() {
   const [voiceLabel, setVoiceLabel] = useState('Female voice not checked yet');
   const [sessionId, setSessionId] = useState('');
 
-  const questions = useMemo(() => getQuestionSet(candidate.role, candidate.expertise), [candidate]);
+  const questions = useMemo(() => getLocalizedQuestions(candidate.role, candidate.expertise, interviewLanguage), [candidate, interviewLanguage]);
   const recordedCount = Object.keys(videos).length;
   const currentVideo = videos[questionIndex];
 
@@ -182,7 +311,7 @@ export default function InterviewPage() {
     };
   }, []);
 
-  async function getFemaleEnglishVoice() {
+  async function getFemaleEnglishVoice(language = 'english') {
     if (!('speechSynthesis' in window)) return null;
     let voices = window.speechSynthesis.getVoices();
     if (!voices.length) {
@@ -198,7 +327,8 @@ export default function InterviewPage() {
     // Prefer a natural-sounding Indian English female voice. Voice names vary
     // across Windows, Chrome and Edge, so rank known Indian voices rather than
     // selecting the first voice that happens to contain a female-sounding name.
-    const indianEnglish = voices.filter(voice => /^en-IN$/i.test(voice.lang));
+    const preferredLocale = language === 'english' ? /^en-IN$/i : /^hi-IN$/i;
+    const indianEnglish = voices.filter(voice => preferredLocale.test(voice.lang));
     const preferredNames = [
       /neerja/i, /heera/i, /swara/i, /raveena/i, /veena/i,
       /kalpana/i, /lekha/i, /priya/i, /aarti/i
@@ -226,7 +356,7 @@ export default function InterviewPage() {
     const knownFemaleFallback = voices.find(voice =>
       /^en-GB$/i.test(voice.lang) && /google.*female/i.test(voice.name)
     );
-    const selected = ranked[0]?.voice || indianLanguageFallback || knownFemaleFallback || null;
+    const selected = language === 'english' ? (ranked[0]?.voice || knownFemaleFallback || indianLanguageFallback || null) : (indianLanguageFallback || ranked[0]?.voice || null);
     return {
       selected,
       available: voices.map(voice => voice.name + ' (' + voice.lang + ')')
@@ -236,7 +366,7 @@ export default function InterviewPage() {
   async function speakText(text, done) {
     if (!('speechSynthesis' in window)) { setError('This browser does not support voice playback. Please use Google Chrome.'); return; }
     window.speechSynthesis.cancel();
-    const voiceCheck = await getFemaleEnglishVoice();
+    const voiceCheck = await getFemaleEnglishVoice(interviewLanguage);
     const femaleVoice = voiceCheck?.selected;
     if (!femaleVoice) {
       setVoiceLabel('Indian-English female voice not detected');
@@ -248,7 +378,7 @@ export default function InterviewPage() {
     }
     setVoiceLabel(femaleVoice.name + ' · ' + femaleVoice.lang);
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = /^hi-IN$/i.test(femaleVoice.lang) ? 'en-IN' : (femaleVoice.lang || 'en-IN');
+    utterance.lang = interviewLanguage === 'english' ? (femaleVoice.lang || 'en-IN') : 'hi-IN';
     utterance.voice = femaleVoice;
     utterance.rate = 0.94;
     utterance.pitch = 1.0;
@@ -345,7 +475,7 @@ export default function InterviewPage() {
       if (Recognition) {
         try {
           const answerRecognition = new Recognition();
-          answerRecognition.lang = 'en-IN';
+          answerRecognition.lang = interviewLanguage === 'english' ? 'en-IN' : 'hi-IN';
           answerRecognition.continuous = true;
           answerRecognition.interimResults = true;
           answerRecognition.onresult = event => {
@@ -408,10 +538,15 @@ export default function InterviewPage() {
     const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
     const candidateName = (candidate.name || '').trim();
     const personalGreeting = candidateName ? candidateName + ', welcome to JobConnect AI. ' : 'Welcome to JobConnect AI. ';
-    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask you six role-related questions. Please answer naturally and clearly. I will move to the next question after you finish speaking. Are you ready to begin? Please say yes.';
+    const briefings = {
+      english: personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask you six role-related questions. Please answer naturally and clearly. I will move to the next question after you finish speaking. Are you ready to begin? Please say yes.',
+      hindi: personalGreeting + 'मैं आपकी वर्चुअल इंटरव्यूअर हूँ। आपकी चुनी हुई भूमिका के अनुसार मैं आपसे छह सवाल पूछूँगी। कृपया सहजता और स्पष्टता से जवाब दें। आपका जवाब पूरा होने पर मैं अगला सवाल पूछूँगी। क्या आप शुरू करने के लिए तैयार हैं? कृपया हाँ कहें।',
+      hinglish: personalGreeting + 'Main aapki virtual interviewer hoon. Aapki selected role ke hisaab se main aapse six questions poochhungi. Please naturally aur clearly answer dijiye. Aapka answer complete hone par main next question poochhungi. Kya aap ready hain? Please haan kahiye.'
+    };
+    const briefing = briefings[interviewLanguage];
 
     const recognition = new Recognition();
-    recognition.lang = 'en-IN';
+    recognition.lang = interviewLanguage === 'english' ? 'en-IN' : 'hi-IN';
     recognition.continuous = true;
     recognition.interimResults = true;
     let accepted = false;
@@ -525,7 +660,7 @@ export default function InterviewPage() {
       const elapsed = LIMIT_SECONDS - remaining;
       const { error: insertError } = await db.from('interview_sessions').insert({
         id, candidate_id: user.id, preferred_role: candidate.role || null,
-        expertise: candidate.expertise || null, duration_seconds: elapsed,
+        expertise: candidate.expertise || null, interview_language: interviewLanguage, duration_seconds: elapsed,
         recording_paths: paths, status: 'SUBMITTED', evaluation_status: 'PENDING'
       });
       if (insertError) throw insertError;
@@ -582,6 +717,13 @@ export default function InterviewPage() {
               {!cameraReady ? (
                 <div style={{ maxWidth: 700, margin: '0 auto' }}>
                   <h2>Before you begin</h2>
+                  <label style={{ display: 'block', margin: '18px 0 8px', fontWeight: 700 }}>Interview language</label>
+                  <select value={interviewLanguage} onChange={e => setInterviewLanguage(e.target.value)} style={{ width: '100%', maxWidth: 360, padding: 12, borderRadius: 8, background: '#071522', color: '#eef6fa', border: '1px solid #456174' }}>
+                    <option value="english">English</option>
+                    <option value="hindi">हिन्दी (Hindi)</option>
+                    <option value="hinglish">Hinglish</option>
+                  </select>
+                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>Choose the language you are most comfortable speaking. The interviewer questions and voice recognition will use your selection.</p>
                   <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>Please allow camera and microphone access. You will record a short video answer for each question. You may review and re-record an answer before submitting.</p>
                   <ul style={{ color: '#a9bdca', lineHeight: 1.8 }}>
                     <li>Maximum interview time: 15 minutes.</li>
