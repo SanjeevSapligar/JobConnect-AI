@@ -101,6 +101,7 @@ export default function InterviewPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [aiSpeaking, setAiSpeaking] = useState(false);
+  const [voiceLabel, setVoiceLabel] = useState('Female voice not checked yet');
   const [sessionId, setSessionId] = useState('');
 
   const questions = useMemo(() => getQuestionSet(candidate.role, candidate.expertise), [candidate]);
@@ -158,42 +159,46 @@ export default function InterviewPage() {
     };
   }, []);
 
-  function getFemaleEnglishVoice() {
+  async function getFemaleEnglishVoice() {
     if (!('speechSynthesis' in window)) return null;
-    const voices = window.speechSynthesis.getVoices();
+    let voices = window.speechSynthesis.getVoices();
+    if (!voices.length) {
+      await new Promise(resolve => {
+        let settled = false;
+        const finish = () => { if (settled) return; settled = true; window.speechSynthesis.removeEventListener('voiceschanged', finish); resolve(); };
+        window.speechSynthesis.addEventListener('voiceschanged', finish);
+        window.setTimeout(finish, 1800);
+      });
+      voices = window.speechSynthesis.getVoices();
+    }
     const english = voices.filter(voice => /^en(-|$)/i.test(voice.lang));
-    const femaleName = /female|woman|zira|samantha|karen|susan|hazel|sonia|natasha|aria|jenny|neerja|priya|heera|veena|raveena|lekha/i;
-    return english.find(voice => /en-IN/i.test(voice.lang) && femaleName.test(voice.name))
-      || english.find(voice => femaleName.test(voice.name))
-      || english.find(voice => /en-IN/i.test(voice.lang))
-      || english[0]
-      || null;
+    const femaleName = /female|woman|zira|samantha|karen|susan|hazel|sonia|natasha|aria|jenny|heera|swara|kalpana|neerja|priya|veena|raveena|lekha|siri/i;
+    return english.find(voice => /en-IN/i.test(voice.lang) && femaleName.test(voice.name)) || english.find(voice => femaleName.test(voice.name)) || null;
   }
 
-  function speakText(text, done) {
+  async function speakText(text, done) {
+    if (!('speechSynthesis' in window)) { setError('This browser does not support voice playback. Please use Google Chrome.'); return; }
     window.speechSynthesis.cancel();
+    const femaleVoice = await getFemaleEnglishVoice();
+    if (!femaleVoice) {
+      setVoiceLabel('No female English voice found on this device');
+      setError('Aanya needs a female English voice. Install an English (India) female text-to-speech voice in Windows, restart Chrome and try again.');
+      return;
+    }
+    setVoiceLabel(femaleVoice.name + ' · ' + femaleVoice.lang);
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-IN';
-    const femaleVoice = getFemaleEnglishVoice();
-    if (femaleVoice) utterance.voice = femaleVoice;
+    utterance.lang = femaleVoice.lang || 'en-IN';
+    utterance.voice = femaleVoice;
+    utterance.rate = 0.92;
+    utterance.pitch = 1.08;
     utterance.onstart = () => setAiSpeaking(true);
     utterance.onend = () => { setAiSpeaking(false); if (done) done(); };
-    utterance.onerror = () => { setAiSpeaking(false); if (done) done(); };
+    utterance.onerror = () => { setAiSpeaking(false); setError('The selected female voice could not play. Check Windows and Chrome voice settings.'); };
     window.speechSynthesis.speak(utterance);
   }
 
-  function speakQuestion(index = questionIndex) {
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(questions[index]);
-    utterance.lang = 'en-IN';
-    const femaleVoice = getFemaleEnglishVoice();
-    if (femaleVoice) utterance.voice = femaleVoice;
-    utterance.rate = 0.92;
-    utterance.onstart = () => setAiSpeaking(true);
-    utterance.onend = () => setAiSpeaking(false);
-    utterance.onerror = () => setAiSpeaking(false);
-    window.speechSynthesis.speak(utterance);
+  async function speakQuestion(index = questionIndex) {
+    speakText(questions[index]);
   }
 
   async function enableCamera() {
@@ -392,13 +397,13 @@ export default function InterviewPage() {
       <style jsx>{`
         .jc-interviewer-avatar{position:relative;width:100%;max-width:280px;height:260px;overflow:hidden;border-radius:18px;background:#102638;border:1px solid #29475b;box-shadow:0 12px 30px rgba(0,0,0,.25)}
         .jc-interviewer-avatar img{width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block}
-        .jc-interviewer-avatar:before{content:'';position:absolute;z-index:1;left:50%;top:54%;width:25px;height:7px;transform:translateX(-50%) scaleY(.25);transform-origin:center;background:rgba(103,35,42,.82);border-radius:50%;opacity:0}
+        .jc-interviewer-avatar:before{content:'';position:absolute;z-index:1;left:50%;top:72%;width:34px;height:9px;transform:translateX(-50%) scaleY(.18);transform-origin:center;background:#71333c;border-radius:50%;opacity:0}
         .jc-interviewer-avatar.is-speaking:before{opacity:.8;animation:jc-mouth-talk .22s ease-in-out infinite alternate}
         .jc-interviewer-avatar:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 65%,rgba(7,21,34,.38))}
         .jc-avatar-live{position:absolute;z-index:2;left:12px;bottom:12px;padding:5px 9px;border-radius:20px;background:rgba(7,21,34,.82);color:#bdf6e8;font-size:10px;letter-spacing:1px;font-weight:800}
         .jc-interviewer-avatar.is-speaking{animation:jc-speaking-glow 1.4s ease-in-out infinite}
         .jc-interviewer-avatar.is-speaking img{animation:jc-speaking-frame 1.4s ease-in-out infinite}
-        @keyframes jc-mouth-talk{from{transform:translateX(-50%) scaleY(.25)}to{transform:translateX(-50%) scaleY(1.35)}}
+        @keyframes jc-mouth-talk{from{transform:translateX(-50%) scaleY(.18)}to{transform:translateX(-50%) scaleY(1.8)}}
         @keyframes jc-speaking-glow{0%,100%{box-shadow:0 0 0 0 rgba(85,214,194,.08)}50%{box-shadow:0 0 0 5px rgba(85,214,194,.22)}}
         @keyframes jc-speaking-frame{0%,100%{transform:scale(1)}50%{transform:scale(1.012)}}
         @media(max-width:600px){.jc-interviewer-avatar{max-width:100%;height:280px}}
@@ -469,7 +474,7 @@ export default function InterviewPage() {
                       </div>
                       <strong style={{ marginTop: 14 }}>Aanya · Your JobConnect Interviewer</strong>
                       <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>Aanya will welcome you, introduce your selected expertise, ask each question in Indian English and guide you through the interview. Your answers record automatically; a short pause moves to the next question.</p>
-                      <span style={{ color: aiSpeaking ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{aiSpeaking ? 'Aanya is speaking…' : 'Aanya is ready to listen'}</span>
+                      <span style={{ color: aiSpeaking ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{aiSpeaking ? 'Aanya is speaking…' : 'Aanya is ready to listen'}</span><span style={{ color: '#829baa', fontSize: 11, marginTop: 6 }}>Voice: {voiceLabel}</span>
                     </div>
                   </div>
                   {error && <p role="alert" style={{ color: '#ffb5a9', background: '#43252a', padding: 12, borderRadius: 8, marginTop: 16 }}>{error}</p>}
