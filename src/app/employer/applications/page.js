@@ -17,32 +17,30 @@ export default function EmployerApplicationsPage() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [dossiers, setDossiers] = useState({});
+  const [dossierBusy, setDossierBusy] = useState('');
 
   async function loadApplications() {
     if (!db) throw new Error('Supabase connection is not configured.');
     const { data: { user }, error: authError } = await db.auth.getUser();
     if (authError) throw authError;
     if (!user) { router.replace('/'); return; }
-
     const { data: profile, error: profileError } = await db.from('profiles')
       .select('role,status').eq('id', user.id).maybeSingle();
     if (profileError) throw profileError;
     if (!profile || profile.role !== 'EMPLOYER' || profile.status !== 'ACTIVE') {
       throw new Error('An active employer account is required to view applications.');
     }
-
     const { data: jobs, error: jobsError } = await db.from('jobs')
       .select('id,title,salary_min,salary_max').eq('employer_id', user.id);
     if (jobsError) throw jobsError;
     const jobMap = Object.fromEntries((jobs || []).map(job => [job.id, job]));
     const jobIds = (jobs || []).map(job => job.id);
     if (!jobIds.length) { setItems([]); return; }
-
     const { data: applications, error: applicationsError } = await db.from('applications')
       .select('id,job_id,candidate_id,status,created_at').in('job_id', jobIds)
       .order('created_at', { ascending: false });
     if (applicationsError) throw applicationsError;
-
     const candidateIds = [...new Set((applications || []).map(a => a.candidate_id))];
     let candidateMap = {};
     if (candidateIds.length) {
@@ -51,16 +49,14 @@ export default function EmployerApplicationsPage() {
       if (candidatesError) throw candidatesError;
       candidateMap = Object.fromEntries((candidates || []).map(c => [c.id, { name: c.full_name || 'Candidate' }]));
       const { data: candidateDetails, error: detailsError } = await db.from('candidates')
-        .select('user_id,current_ctc').in('user_id', candidateIds);
+        .select('user_id,phone,city,experience,education,expertise,preferred_role,current_ctc,resume_link')
+        .in('user_id', candidateIds);
       if (detailsError) throw detailsError;
-      for (const candidate of candidateDetails || []) {
-        candidateMap[candidate.user_id] = { ...(candidateMap[candidate.user_id] || { name: 'Candidate' }), currentCtc: candidate.current_ctc };
-      }
+      for (const c of candidateDetails || []) candidateMap[c.user_id] = { ...(candidateMap[c.user_id] || { name: 'Candidate' }), ...c };
     }
-
     setItems((applications || []).map(a => {
       const job = jobMap[a.job_id] || {};
-      const currentCtc = candidateMap[a.candidate_id]?.currentCtc;
+      const currentCtc = candidateMap[a.candidate_id]?.current_ctc;
       let salaryNote = 'Not provided (may be a fresher)';
       if (currentCtc !== null && currentCtc !== undefined && currentCtc !== '') {
         if (job.salary_min != null && Number(currentCtc) < Number(job.salary_min)) salaryNote = 'Current CTC is below this vacancy range';
@@ -68,15 +64,8 @@ export default function EmployerApplicationsPage() {
         else if (job.salary_min != null || job.salary_max != null) salaryNote = 'Current CTC is within this vacancy range';
         else salaryNote = 'Vacancy has no salary range specified';
       }
-      return {
-        ...a,
-        jobTitle: job.title || 'Vacancy',
-        salaryMin: job.salary_min,
-        salaryMax: job.salary_max,
-        currentCtc,
-        salaryNote,
-        candidateName: candidateMap[a.candidate_id]?.name || 'Candidate profile'
-      };
+      return { ...a, jobTitle: job.title || 'Vacancy', salaryMin: job.salary_min, salaryMax: job.salary_max,
+        currentCtc, salaryNote, candidateName: candidateMap[a.candidate_id]?.name || 'Candidate profile' };
     }));
   }
 
@@ -94,15 +83,54 @@ export default function EmployerApplicationsPage() {
     setBusy(application.id); setError(''); setMessage('');
     try {
       const { error: updateError } = await db.from('applications')
-        .update({ status, updated_at: new Date().toISOString() })
-        .eq('id', application.id);
+        .update({ status, updated_at: new Date().toISOString() }).eq('id', application.id);
       if (updateError) throw updateError;
       setMessage('Application status updated.');
       await loadApplications();
-    } catch (e) {
-      setError(e.message || 'Could not update application status.');
-    } finally { setBusy(''); }
+    } catch (e) { setError(e.message || 'Could not update application status.'); }
+    finally { setBusy(''); }
   }
+
+  async function openDossier(application) {
+    if (dossiers[application.id]) {
+      setDossiers(current => { const next = { ...current }; delete next[application.id]; return next; });
+      return;
+    }
+    setDossierBusy(application.id); setError('');
+    try {
+      const candidateId = application.candidate_id;
+      const [{ data: candidate, error: candidateError }, { data: languages, error: languageError }, { data: sessions, error: sessionsError }] = await Promise.all([
+        db.from('candidates').select('phone,city,experience,education,expertise,preferred_role,current_ctc,resume_link').eq('user_id', candidateId).maybeSingle(),
+        db.from('candidate_languages').select('language,spoken_proficiency,written_proficiency').eq('candidate_id', candidateId).order('language'),
+        db.from('interview_sessions').select('id,preferred_role,expertise,duration_seconds,recording_paths,status,evaluation_status,created_at').eq('candidate_id', candidateId).order('created_at', { ascending: false })
+      ]);
+      if (candidateError) throw candidateError;
+      if (languageError) throw languageError;
+      if (sessionsError) throw sessionsError;
+      let resumeUrl = '';
+      if (candidate?.resume_link) {
+        const { data, error } = await db.storage.from('candidate-resumes').createSignedUrl(candidate.resume_link, 3600);
+        if (error) throw error;
+        resumeUrl = data.signedUrl;
+      }
+      const interviewItems = [];
+      for (const session of sessions || []) {
+        const recordings = [];
+        for (const recording of session.recording_paths || []) {
+          const { data, error } = await db.storage.from('interview-recordings').createSignedUrl(recording.path, 3600);
+          if (error) throw error;
+          recordings.push({ question: recording.question || 'Interview answer', url: data.signedUrl });
+        }
+        interviewItems.push({ ...session, recordings });
+      }
+      setDossiers(current => ({ ...current, [application.id]: { candidate: candidate || {}, languages: languages || [], resumeUrl, interviews: interviewItems } }));
+    } catch (e) {
+      setError('Could not open candidate dossier: ' + (e.message || 'Please try again.'));
+    } finally { setDossierBusy(''); }
+  }
+
+  const label = { color: '#a9bdca', fontSize: 13 };
+  const value = { color: '#eef6fa', margin: '5px 0 0' };
 
   return (
     <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', fontFamily: 'Arial,sans-serif', padding: '32px 20px' }}>
@@ -111,15 +139,17 @@ export default function EmployerApplicationsPage() {
         <header style={{ margin: '26px 0' }}>
           <p style={{ color: '#55d6c2', letterSpacing: 2 }}>EMPLOYER WORKSPACE</p>
           <h1>Candidate applications</h1>
-          <p style={{ color: '#a9bdca' }}>Review applicants and update their recruitment progress.</p>
+          <p style={{ color: '#a9bdca' }}>Review applicants and open a secure candidate dossier containing their profile, resume and submitted AI interview recording.</p>
         </header>
-        {loading ? <section style={panel}>Loading applications…</section> : error ? <section role="alert" style={{ ...panel, color: '#ffb5a9' }}>{error}</section> : (
+        {loading ? <section style={panel}>Loading applications…</section> : error && !items.length ? <section role="alert" style={{ ...panel, color: '#ffb5a9' }}>{error}</section> : (
           <>
             {message && <p role="status" style={{ color: '#55d6c2' }}>{message}</p>}
-            {items.length === 0 ? <section style={panel}><h2>No applications yet</h2><p style={{ color: '#a9bdca' }}>Applications submitted to your active vacancies will appear here.</p></section> : (
+            {error && <p role="alert" style={{ color: '#ffb5a9' }}>{error}</p>}
+            {items.length === 0 ? <section style={panel}><h2>No applications yet</h2><p style={{ color: '#a9bdca' }}>Applications submitted to your vacancies will appear here.</p></section> : (
               <div style={{ display: 'grid', gap: 13 }}>
-                {items.map(item => (
-                  <article key={item.id} style={panel}>
+                {items.map(item => {
+                  const dossier = dossiers[item.id];
+                  return <article key={item.id} style={panel}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
                       <div>
                         <h2 style={{ margin: '0 0 8px' }}>{item.candidateName}</h2>
@@ -128,17 +158,46 @@ export default function EmployerApplicationsPage() {
                         <p style={{ color: '#a9bdca', margin: '10px 0 4px' }}>Current / last drawn CTC: {item.currentCtc == null || item.currentCtc === '' ? 'Not provided' : '₹' + Number(item.currentCtc).toLocaleString('en-IN') + ' per annum'}</p>
                         <small style={{ color: '#829baa' }}>Salary reference: {item.salaryNote}{item.salaryMin != null || item.salaryMax != null ? ' · Vacancy range: ' + (item.salaryMin == null ? 'Not specified' : '₹' + Number(item.salaryMin).toLocaleString('en-IN')) + ' – ' + (item.salaryMax == null ? 'Not specified' : '₹' + Number(item.salaryMax).toLocaleString('en-IN')) + ' per annum' : ''}</small>
                       </div>
-                      <div style={{ minWidth: 220 }}>
+                      <div style={{ minWidth: 220, display: 'grid', gap: 10 }}>
                         <label style={{ display: 'grid', gap: 8, color: '#a9bdca', fontSize: 13 }}>
                           Application status
                           <select disabled={busy === item.id} value={item.status} onChange={e => updateStatus(item, e.target.value)} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }}>
                             {statuses.map(status => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
                           </select>
                         </label>
+                        <button onClick={() => openDossier(item)} disabled={dossierBusy === item.id} style={{ padding: 12, border: 0, borderRadius: 8, background: '#1b9e91', color: 'white', fontWeight: 700, cursor: 'pointer' }}>
+                          {dossierBusy === item.id ? 'Loading dossier…' : dossier ? 'Hide candidate dossier' : 'View candidate dossier'}
+                        </button>
                       </div>
                     </div>
-                  </article>
-                ))}
+                    {dossier && <section style={{ marginTop: 18, paddingTop: 18, borderTop: '1px solid #345064', display: 'grid', gap: 16 }}>
+                      <h3 style={{ margin: 0, color: '#55d6c2' }}>Candidate dossier</h3>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 14 }}>
+                        {[['Mobile', dossier.candidate.phone],['City', dossier.candidate.city],['Education', dossier.candidate.education],['Experience', dossier.candidate.experience],['Preferred role', dossier.candidate.preferred_role],['Expertise', dossier.candidate.expertise],['Current / last drawn CTC', dossier.candidate.current_ctc == null ? 'Not provided' : '₹' + Number(dossier.candidate.current_ctc).toLocaleString('en-IN') + ' per annum']].map(([k,v]) => <div key={k}><div style={label}>{k}</div><p style={value}>{v || 'Not provided'}</p></div>)}
+                      </div>
+                      <div>
+                        <strong>Languages declared by candidate</strong>
+                        {dossier.languages.length ? <div style={{ display: 'grid', gap: 7, marginTop: 9 }}>{dossier.languages.map(lang => <p key={lang.language} style={{ margin: 0, color: '#a9bdca' }}>{lang.language} · Spoken: {lang.spoken_proficiency} · Written: {lang.written_proficiency}</p>)}</div> : <p style={{ color: '#a9bdca' }}>No languages added.</p>}
+                      </div>
+                      <div>
+                        <strong>Resume</strong>
+                        {dossier.resumeUrl ? <p><a href={dossier.resumeUrl} target="_blank" rel="noreferrer" style={{ color: '#55d6c2' }}>View / download resume (secure link, expires in 1 hour)</a></p> : <p style={{ color: '#a9bdca' }}>No resume uploaded.</p>}
+                      </div>
+                      <div>
+                        <strong>AI interview recordings</strong>
+                        {!dossier.interviews.length ? <p style={{ color: '#a9bdca' }}>No interview submitted yet.</p> : dossier.interviews.map(session => <div key={session.id} style={{ marginTop: 12, padding: 13, border: '1px solid #345064', borderRadius: 9 }}>
+                          <p style={{ margin: '0 0 8px', color: '#a9bdca' }}>{session.preferred_role || 'Role not specified'} · {Math.floor((session.duration_seconds || 0) / 60)} min · {new Date(session.created_at).toLocaleString('en-IN')} · {session.status}</p>
+                          <p style={{ margin: '0 0 10px', color: '#829baa', fontSize: 12 }}>Evaluation: {session.evaluation_status}. No AI score is currently generated.</p>
+                          {session.recordings.map((recording, index) => <div key={index} style={{ marginTop: 12 }}>
+                            <p style={{ color: '#a9bdca', margin: '0 0 7px' }}>{recording.question}</p>
+                            <video controls preload="none" src={recording.url} style={{ width: '100%', maxWidth: 520, borderRadius: 8, background: '#000' }} />
+                          </div>)}
+                        </div>)}
+                      </div>
+                      <p style={{ color: '#829baa', fontSize: 12, margin: 0 }}>Private candidate information. Access is limited to applicants for your own vacancies. Secure file links expire after one hour.</p>
+                    </section>}
+                  </article>;
+                })}
               </div>
             )}
           </>
