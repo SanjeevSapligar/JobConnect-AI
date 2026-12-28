@@ -606,7 +606,7 @@ export default function InterviewPage() {
         words += event.results[i][0].transcript + ' ';
       }
       const confirmation = words.trim().toLowerCase();
-      if (/\b(yes|yeah|yep|ready|sure|okay|ok|haan|han|ji)\b/i.test(confirmation) || /हाँ|हां|जी/.test(confirmation)) {
+      if (/\b(yes|yeah|yep|ready|sure|okay|ok|haan|han|ha|ji|hmm+|hm+|mm+|uh huh|uh-huh|yup)\b/i.test(confirmation) || /हाँ|हां|हा|जी|हम्म|हूँ|हूं/.test(confirmation)) {
         accepted = true;
         autoModeRef.current = true;
         recognition.stop();
