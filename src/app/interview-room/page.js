@@ -25,7 +25,7 @@ export default function InterviewRoom() {
           .from('profiles').select('role,status,full_name').eq('id', user.id).maybeSingle();
         if (profileError) throw profileError;
         const allowed = profile?.role === 'CANDIDATE' ||
-          (profile?.role === 'RECRUITMENT_STAFF' && profile?.status === 'ACTIVE');
+          (['EMPLOYER_TEAM','RECRUITMENT_STAFF'].includes(profile?.role) && profile?.status === 'ACTIVE');
         if (!allowed) {
           await db.auth.signOut();
           router.replace('/');
@@ -50,7 +50,7 @@ export default function InterviewRoom() {
     router.replace('/');
   }
 
-  const staff = identity.role === 'RECRUITMENT_STAFF';
+  const staff = ['EMPLOYER_TEAM','RECRUITMENT_STAFF'].includes(identity.role);
 
   return (
     <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', fontFamily: 'Arial,sans-serif', padding: '32px 20px' }}>
