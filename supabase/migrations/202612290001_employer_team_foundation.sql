@@ -319,7 +319,12 @@ CREATE POLICY employer_team_job_assignments_read_scoped
   ON public.employer_team_job_assignments
   FOR SELECT TO authenticated
   USING (
-    user_id = auth.uid()
+    (
+      user_id = auth.uid()
+      AND public.has_approved_employer_team_membership(
+        employer_id, ARRAY['RECRUITER']::text[]
+      )
+    )
     OR public.is_active_employer_admin(employer_id)
   );
 
