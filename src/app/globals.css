@@ -466,3 +466,42 @@ footer {
   background: #fff;
   border-radius: 8px;
 }
+
+
+/* Candidate profile: keep the full form usable on narrow mobile screens. */
+@media (max-width: 700px) {
+  .candidate-profile-page {
+    padding: 18px 12px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: hidden;
+  }
+  .candidate-profile-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .candidate-profile-grid,
+  .candidate-expertise-grid,
+  .candidate-language-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .candidate-profile-page section,
+  .candidate-profile-page label,
+  .candidate-profile-page input,
+  .candidate-profile-page select,
+  .candidate-profile-page button {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .candidate-profile-page section {
+    padding: 16px !important;
+  }
+  .candidate-profile-page input,
+  .candidate-profile-page select {
+    font-size: 16px;
+  }
+}
