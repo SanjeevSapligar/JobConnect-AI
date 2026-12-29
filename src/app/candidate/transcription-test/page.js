@@ -3,28 +3,46 @@
 import { useState } from 'react';
 
 export default function TranscriptionPrototypePage() {
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
   const [language, setLanguage] = useState('hindi');
   const [model, setModel] = useState('base');
-  const [status, setStatus] = useState('Choose a short audio recording to begin.');
-  const [transcript, setTranscript] = useState('');
+  const [status, setStatus] = useState('Choose one or more audio recordings to begin.');
+  const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
 
-  async function transcribe() {
-    if (!file || busy) return;
-    setBusy(true);
-    setTranscript('');
-    setProgress('');
+  function runWorker(worker, audio, fileName) {
+    return new Promise((resolve, reject) => {
+      const onMessage = event => {
+        const data = event.data || {};
+        if (data.type === 'status') setStatus(fileName + ': ' + data.message);
+        if (data.type === 'progress') {
+          const p = data.progress;
+          if (p?.status === 'progress' && p.file) setProgress(p.file + ' · ' + Math.round(p.progress || 0) + '%');
+          else if (p?.status) setProgress(p.status);
+        }
+        if (data.type === 'done') {
+          worker.removeEventListener('message', onMessage);
+          resolve(data.text || 'No transcript was returned. Please try a clearer recording.');
+        }
+        if (data.type === 'error') {
+          worker.removeEventListener('message', onMessage);
+          reject(new Error(data.message || 'Unknown transcription error'));
+        }
+      };
+      worker.addEventListener('message', onMessage);
+      worker.postMessage({ audio, language, model }, [audio.buffer]);
+    });
+  }
+
+  async function prepareAudio(file) {
+    const bytes = await file.arrayBuffer();
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error('This browser does not support audio decoding.');
+    const context = new AudioContextClass();
     try {
-      setStatus('Reading the recording…');
-      const bytes = await file.arrayBuffer();
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) throw new Error('This browser does not support audio decoding.');
-      const context = new AudioContextClass();
       const decoded = await context.decodeAudioData(bytes.slice(0));
-      if (decoded.duration > 600) throw new Error('Please use a recording of 10 minutes or less.');
-      setStatus('Preparing audio using browser audio processing…');
+      if (decoded.duration > 600) throw new Error('Each recording must be 10 minutes or less.');
       const targetRate = 16000;
       const outputLength = Math.ceil(decoded.duration * targetRate);
       const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -35,40 +53,51 @@ export default function TranscriptionPrototypePage() {
       source.connect(offline.destination);
       source.start(0);
       const rendered = await offline.startRendering();
+      return new Float32Array(rendered.getChannelData(0));
+    } finally {
       await context.close();
-      const audio = new Float32Array(rendered.getChannelData(0));
-      setStatus('Starting background transcription. You can continue using this page…');
-      const worker = new Worker(new URL('./transcription.worker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = event => {
-        const data = event.data || {};
-        if (data.type === 'status') setStatus(data.message);
-        if (data.type === 'progress') {
-          const p = data.progress;
-          if (p?.status === 'progress' && p.file) setProgress(p.file + ' · ' + Math.round(p.progress || 0) + '%');
-          else if (p?.status) setProgress(p.status);
+    }
+  }
+
+  async function transcribeAll() {
+    if (!files.length || busy) return;
+    setBusy(true);
+    setResults([]);
+    setProgress('');
+    const worker = new Worker(new URL('./transcription.worker.js', import.meta.url), { type: 'module' });
+    const completed = [];
+    try {
+      for (let index = 0; index < files.length; index++) {
+        const file = files[index];
+        setStatus('Preparing recording ' + (index + 1) + ' of ' + files.length + ': ' + file.name);
+        try {
+          const audio = await prepareAudio(file);
+          const transcript = await runWorker(worker, audio, file.name);
+          completed.push({ name: file.name, transcript, error: '' });
+        } catch (error) {
+          completed.push({ name: file.name, transcript: '', error: error?.message || 'Transcription failed.' });
         }
-        if (data.type === 'done') {
-          setTranscript(data.text || 'No transcript was returned. Please try a clearer recording.');
-          setStatus('Transcription finished. Processed ' + data.total + ' segment(s). Please compare the text with what was actually spoken.');
-          worker.terminate();
-          setBusy(false);
-        }
-        if (data.type === 'error') {
-          setStatus('Could not transcribe this clip: ' + data.message);
-          worker.terminate();
-          setBusy(false);
-        }
-      };
-      worker.onerror = error => {
-        setStatus('Background transcription failed: ' + (error.message || 'Worker error'));
-        worker.terminate();
-        setBusy(false);
-      };
-      worker.postMessage({ audio, language, model }, [audio.buffer]);
+        setResults([...completed]);
+      }
+      const failures = completed.filter(item => item.error).length;
+      setStatus('Batch finished: ' + completed.length + ' recording(s) processed, ' + failures + ' failed. Review each transcript against its recording.');
     } catch (error) {
-      setStatus('Could not transcribe this clip: ' + (error?.message || 'Unknown error'));
+      setStatus('Batch transcription stopped: ' + (error?.message || 'Unknown error'));
+    } finally {
+      worker.terminate();
       setBusy(false);
     }
+  }
+
+  function downloadTranscripts() {
+    const text = results.map((item, index) => 'RECORDING ' + (index + 1) + ': ' + item.name + '\n' + (item.error ? 'ERROR: ' + item.error : item.transcript)).join('\n\n' + '='.repeat(60) + '\n\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'jobconnect-interview-transcripts.txt';
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   const panel = { background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 20 };
@@ -79,14 +108,15 @@ export default function TranscriptionPrototypePage() {
       <div style={{ maxWidth: 820, margin: '0 auto' }}>
         <a href="/candidate/dashboard" style={{ color: '#55d6c2' }}>← Candidate Dashboard</a>
         <p style={{ color: '#55d6c2', letterSpacing: 2, fontSize: 12, fontWeight: 700, marginTop: 28 }}>JOBCONNECT AI · DEVELOPMENT PROTOTYPE</p>
-        <h1 style={{ fontSize: 32 }}>Local speech-to-text test</h1>
-        <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>This prototype uses an open-source Whisper model in your browser. Your selected audio is processed on this device and is not uploaded to JobConnect or sent to a paid AI API. The model files are downloaded from Hugging Face the first time and cached by the browser.</p>
+        <h1 style={{ fontSize: 32 }}>Batch speech-to-text test</h1>
+        <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>Select multiple interview answer recordings and process them sequentially with an open-source Whisper model in your browser. Audio is processed on this device and is not uploaded to JobConnect or sent to a paid AI API. Model files are downloaded from Hugging Face the first time and cached by the browser.</p>
         <section style={panel}>
-          <label style={{ display: 'block', fontWeight: 700, marginBottom: 9 }}>Choose an audio clip (10 minutes maximum)</label>
-          <input type="file" accept="audio/*" onChange={event => { setFile(event.target.files?.[0] || null); setTranscript(''); setStatus('Audio selected. Ready to test (up to 10 minutes).'); }} style={{ display: 'block', maxWidth: '100%', marginBottom: 18 }} />
+          <label style={{ display: 'block', fontWeight: 700, marginBottom: 9 }}>Choose audio recordings (multiple files allowed; 10 minutes maximum each)</label>
+          <input type="file" accept="audio/*,video/webm,video/mp4" multiple disabled={busy} onChange={event => { setFiles(Array.from(event.target.files || [])); setResults([]); setStatus((event.target.files?.length || 0) + ' recording(s) selected. Ready to test.'); }} style={{ display: 'block', maxWidth: '100%', marginBottom: 18 }} />
+          {files.length > 0 && <p style={{ color: '#a9bdca', fontSize: 13 }}>{files.length} file(s) selected: {files.map(file => file.name).join(', ')}</p>}
           <label style={{ display: 'block', fontWeight: 700, marginBottom: 8 }}>Spoken language</label>
-          <select value={language} onChange={event => setLanguage(event.target.value)} style={{ padding: 10, borderRadius: 8, marginBottom: 18, background: '#071522', color: '#eef6fa', border: '1px solid #456174' }}>
-            <option value="auto">Auto detect (recommended for first test)</option>
+          <select value={language} onChange={event => setLanguage(event.target.value)} disabled={busy} style={{ padding: 10, borderRadius: 8, marginBottom: 18, background: '#071522', color: '#eef6fa', border: '1px solid #456174' }}>
+            <option value="auto">Auto detect</option>
             <option value="english">English</option>
             <option value="hindi">Hindi / Hindi-English mix (Hinglish)</option>
           </select>
@@ -95,15 +125,21 @@ export default function TranscriptionPrototypePage() {
             <option value="base">Whisper Base (larger, more capable; first download is bigger)</option>
             <option value="tiny">Whisper Tiny (smaller baseline)</option>
           </select>
-          <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>For this comparison, test a 30–60 second Hindi clip first. Whisper Base uses more memory and may run slower on some computers. Audio remains on this device.</p>
-          <div><button disabled={!file || busy} onClick={transcribe} style={{ ...button, opacity: !file || busy ? 0.55 : 1 }}>{busy ? 'Processing locally…' : 'Transcribe audio'}</button></div>
+          <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>Recordings are processed one at a time to limit memory use. Whisper Base uses more memory and may run slower on some computers. Audio remains on this device.</p>
+          <div><button disabled={!files.length || busy} onClick={transcribeAll} style={{ ...button, opacity: !files.length || busy ? 0.55 : 1 }}>{busy ? 'Processing batch…' : 'Transcribe all recordings'}</button></div>
           <p role="status" style={{ color: '#55d6c2', marginTop: 18, lineHeight: 1.6 }}>{status}</p>
           {progress && <p style={{ color: '#a9bdca', fontSize: 12, overflowWrap: 'anywhere' }}>{progress}</p>}
         </section>
-        <section style={{ ...panel, marginTop: 18 }}>
-          <h2 style={{ marginTop: 0 }}>Transcript</h2>
-          <p style={{ color: '#a9bdca', whiteSpace: 'pre-wrap', lineHeight: 1.8 }}>{transcript || 'Your transcript will appear here.'}</p>
-        </section>
+        {results.length > 0 && <section style={{ ...panel, marginTop: 18 }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0 }}>Transcription results ({results.length}/{files.length})</h2>
+            <button onClick={downloadTranscripts} style={button}>Download all transcripts (.txt)</button>
+          </div>
+          {results.map((item, index) => <article key={item.name + index} style={{ borderTop: '1px solid #29475b', marginTop: 18, paddingTop: 14 }}>
+            <h3 style={{ fontSize: 16 }}>{index + 1}. {item.name}</h3>
+            {item.error ? <p style={{ color: '#ffb4a9' }}>Error: {item.error}</p> : <p style={{ color: '#d2e1e9', whiteSpace: 'pre-wrap', lineHeight: 1.8 }}>{item.transcript}</p>}
+          </article>)}
+        </section>}
         <p style={{ color: '#829baa', fontSize: 13, lineHeight: 1.6, marginTop: 20 }}>Important: this is a transcription test only. It does not generate language scores, communication ratings, candidate rankings or hiring decisions. Model output must be checked against the recording, especially for Hindi-English code-switching and regional speech patterns.</p>
       </div>
     </main>
