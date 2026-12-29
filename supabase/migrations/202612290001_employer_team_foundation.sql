@@ -209,7 +209,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
   SELECT p.id,
          NULLIF(btrim(u.raw_user_meta_data ->> 'company_name'), '') AS company_name,
          eb.logo_url
@@ -220,7 +220,7 @@ AS $
     AND p.status = 'ACTIVE'
     AND NULLIF(btrim(u.raw_user_meta_data ->> 'company_name'), '') IS NOT NULL
   ORDER BY lower(u.raw_user_meta_data ->> 'company_name');
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.get_active_employer_directory() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_active_employer_directory() TO anon, authenticated;
