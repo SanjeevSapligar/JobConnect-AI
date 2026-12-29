@@ -122,7 +122,8 @@ export default function TranscriptionPrototypePage() {
           </select>
           <label style={{ display: 'block', fontWeight: 700, marginBottom: 8 }}>Transcription model</label>
           <select value={model} onChange={event => setModel(event.target.value)} disabled={busy} style={{ display: 'block', padding: 10, borderRadius: 8, marginBottom: 18, background: '#071522', color: '#eef6fa', border: '1px solid #456174' }}>
-            <option value="base">Whisper Base (larger, more capable; first download is bigger)</option>
+            <option value="base">Whisper Base (medium download)</option>
+            <option value="small">Whisper Small (larger download; may need more memory)</option>
             <option value="tiny">Whisper Tiny (smaller baseline)</option>
           </select>
           <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>Recordings are processed one at a time to limit memory use. Whisper Base uses more memory and may run slower on some computers. Audio remains on this device.</p>
