@@ -2,7 +2,7 @@
 -- Target ONLY: JobConnect-Staging. Review before execution.
 -- This migration creates pending membership infrastructure and approval controls.
 -- It intentionally does NOT grant team access to jobs/applications/candidate data.
--- Invitation delivery is a separate server-side Edge Function and is not implemented here.
+-- Invitation delivery is handled by a separate server-side API route.
 
 BEGIN;
 
@@ -383,7 +383,7 @@ COMMIT;
 -- A. This phase does not alter existing employer data policies. Team members still
 --    have no jobs/applications/candidate/interview access until a separate policy migration.
 -- B. The UI must send role=EMPLOYER_TEAM, employer_id and team_role at signup.
--- C. Employer Admin invitation creation/delivery requires a server-side Edge Function
---    using the service-role key; never expose that key in client code.
+-- C. Employer Admin invitation delivery uses a server-side API route and requires
+--    SUPABASE_SERVICE_ROLE_KEY in the staging server environment only.
 -- D. Before execution, confirm the auth.users trigger is still on_auth_user_created
 --    and calls public.handle_new_user(), and verify this migration on a disposable clone.
