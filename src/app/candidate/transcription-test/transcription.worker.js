@@ -5,11 +5,11 @@ env.allowLocalModels = false;
 env.useBrowserCache = true;
 
 self.onmessage = async event => {
-  const { audio, language } = event.data || {};
+  const { audio, language, model } = event.data || {};
   try {
     if (!transcriberPromise) {
       self.postMessage({ type: 'status', message: 'Loading the local Whisper model in a background worker…' });
-      transcriberPromise = pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
+      transcriberPromise = pipeline('automatic-speech-recognition', (model === 'base' ? 'Xenova/whisper-base' : 'Xenova/whisper-tiny'), {
         dtype: 'q8',
         device: 'wasm',
         progress_callback: progress => self.postMessage({ type: 'progress', progress })
