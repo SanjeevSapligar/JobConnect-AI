@@ -194,6 +194,34 @@ BEGIN
 END;
 $$;
 
+-- 4B. Public, read-only directory of approved employers for team self-registration.
+-- Only employer ID, registered company name and public logo URL are returned.
+CREATE OR REPLACE FUNCTION public.get_active_employer_directory()
+RETURNS TABLE (
+  employer_id uuid,
+  company_name text,
+  logo_url text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT p.id,
+         NULLIF(btrim(u.raw_user_meta_data ->> 'company_name'), '') AS company_name,
+         eb.logo_url
+  FROM public.profiles p
+  JOIN auth.users u ON u.id = p.id
+  LEFT JOIN public.employer_branding eb ON eb.employer_id = p.id
+  WHERE p.role = 'EMPLOYER'
+    AND p.status = 'ACTIVE'
+    AND NULLIF(btrim(u.raw_user_meta_data ->> 'company_name'), '') IS NOT NULL
+  ORDER BY lower(u.raw_user_meta_data ->> 'company_name');
+$;
+
+REVOKE ALL ON FUNCTION public.get_active_employer_directory() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_active_employer_directory() TO anon, authenticated;
+
 -- 5. Employer Admin-only membership review.
 CREATE OR REPLACE FUNCTION public.employer_review_team_member(
   p_membership_id uuid,
