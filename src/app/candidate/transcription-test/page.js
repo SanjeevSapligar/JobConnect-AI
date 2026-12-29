@@ -4,7 +4,8 @@ import { useState } from 'react';
 
 export default function TranscriptionPrototypePage() {
   const [file, setFile] = useState(null);
-  const [language, setLanguage] = useState('auto');
+  const [language, setLanguage] = useState('hindi');
+  const [model, setModel] = useState('base');
   const [status, setStatus] = useState('Choose a short audio recording to begin.');
   const [transcript, setTranscript] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,7 +64,7 @@ export default function TranscriptionPrototypePage() {
         worker.terminate();
         setBusy(false);
       };
-      worker.postMessage({ audio, language }, [audio.buffer]);
+      worker.postMessage({ audio, language, model }, [audio.buffer]);
     } catch (error) {
       setStatus('Could not transcribe this clip: ' + (error?.message || 'Unknown error'));
       setBusy(false);
@@ -89,6 +90,12 @@ export default function TranscriptionPrototypePage() {
             <option value="english">English</option>
             <option value="hindi">Hindi / Hindi-English mix (Hinglish)</option>
           </select>
+          <label style={{ display: 'block', fontWeight: 700, marginBottom: 8 }}>Transcription model</label>
+          <select value={model} onChange={event => setModel(event.target.value)} disabled={busy} style={{ display: 'block', padding: 10, borderRadius: 8, marginBottom: 18, background: '#071522', color: '#eef6fa', border: '1px solid #456174' }}>
+            <option value="base">Whisper Base (larger, more capable; first download is bigger)</option>
+            <option value="tiny">Whisper Tiny (smaller baseline)</option>
+          </select>
+          <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>For this comparison, test a 30–60 second Hindi clip first. Whisper Base uses more memory and may run slower on some computers. Audio remains on this device.</p>
           <div><button disabled={!file || busy} onClick={transcribe} style={{ ...button, opacity: !file || busy ? 0.55 : 1 }}>{busy ? 'Processing locally…' : 'Transcribe audio'}</button></div>
           <p role="status" style={{ color: '#55d6c2', marginTop: 18, lineHeight: 1.6 }}>{status}</p>
           {progress && <p style={{ color: '#a9bdca', fontSize: 12, overflowWrap: 'anywhere' }}>{progress}</p>}
