@@ -28,11 +28,36 @@ export default function EmployerApplicationsPage() {
     const { data: profile, error: profileError } = await db.from('profiles')
       .select('role,status').eq('id', user.id).maybeSingle();
     if (profileError) throw profileError;
-    if (!profile || profile.role !== 'EMPLOYER' || profile.status !== 'ACTIVE') {
-      throw new Error('An active employer account is required to view applications.');
+    if (!profile || profile.status !== 'ACTIVE') {
+      throw new Error('An active employer account or approved team membership is required.');
     }
-    const { data: jobs, error: jobsError } = await db.from('jobs')
-      .select('id,title,salary_min,salary_max').eq('employer_id', user.id);
+
+    let employerId = user.id;
+    let teamRole = '';
+    if (profile.role === 'EMPLOYER') {
+      employerId = user.id;
+    } else if (profile.role === 'EMPLOYER_TEAM') {
+      const { data: memberships, error: membershipError } = await db.from('employer_team_memberships')
+        .select('employer_id,team_role,status').eq('user_id', user.id).eq('status', 'APPROVED');
+      if (membershipError) throw membershipError;
+      if (!memberships?.length) throw new Error('Your employer team access is awaiting approval.');
+      if (memberships.length !== 1) throw new Error('This account has more than one employer workspace. Please contact your Employer Admin.');
+      employerId = memberships[0].employer_id;
+      teamRole = memberships[0].team_role;
+    } else {
+      throw new Error('This account does not have employer workspace access.');
+    }
+
+    let jobsQuery = db.from('jobs').select('id,title,salary_min,salary_max').eq('employer_id', employerId);
+    if (teamRole === 'RECRUITER') {
+      const { data: assignments, error: assignmentError } = await db.from('employer_team_job_assignments')
+        .select('job_id').eq('employer_id', employerId).eq('user_id', user.id);
+      if (assignmentError) throw assignmentError;
+      const assignedIds = (assignments || []).map(row => row.job_id);
+      if (!assignedIds.length) { setItems([]); return; }
+      jobsQuery = db.from('jobs').select('id,title,salary_min,salary_max').in('id', assignedIds);
+    }
+    const { data: jobs, error: jobsError } = await jobsQuery;
     if (jobsError) throw jobsError;
     const jobMap = Object.fromEntries((jobs || []).map(job => [job.id, job]));
     const jobIds = (jobs || []).map(job => job.id);
@@ -83,7 +108,7 @@ export default function EmployerApplicationsPage() {
     setBusy(application.id); setError(''); setMessage('');
     try {
       const { error: updateError } = await db.from('applications')
-        .update({ status, updated_at: new Date().toISOString() }).eq('id', application.id);
+        .update({ status }).eq('id', application.id);
       if (updateError) throw updateError;
       setMessage('Application status updated.');
       await loadApplications();
