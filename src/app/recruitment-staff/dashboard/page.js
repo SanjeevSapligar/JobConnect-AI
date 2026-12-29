@@ -18,6 +18,8 @@ const panel = {
 export default function RecruitmentStaffDashboard() {
   const router = useRouter();
   const [staffName, setStaffName] = useState('Recruitment Staff');
+  const [employerName, setEmployerName] = useState('');
+  const [teamRole, setTeamRole] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -42,13 +44,30 @@ export default function RecruitmentStaffDashboard() {
           .maybeSingle();
 
         if (profileError) throw profileError;
-        if (!profile || profile.role !== 'RECRUITMENT_STAFF' || profile.status !== 'ACTIVE') {
+        if (!profile || profile.status !== 'ACTIVE' || !['RECRUITMENT_STAFF','EMPLOYER_TEAM'].includes(profile.role)) {
           await db.auth.signOut();
           router.replace('/');
           return;
         }
-
-        if (live) setStaffName(profile.full_name || user.email || 'Recruitment Staff');
+        let organisation = '';
+        let assignedRole = '';
+        if (profile.role === 'EMPLOYER_TEAM') {
+          const { data: memberships, error: membershipError } = await db
+            .from('employer_team_memberships').select('employer_id,team_role,status')
+            .eq('user_id', user.id).eq('status', 'APPROVED');
+          if (membershipError) throw membershipError;
+          if (!memberships || memberships.length !== 1) throw new Error('Your employer has not approved your access, or your workspace assignment needs review.');
+          assignedRole = memberships[0].team_role;
+          const { data: employerProfile, error: employerError } = await db.from('profiles')
+            .select('full_name').eq('id', memberships[0].employer_id).single();
+          if (employerError) throw employerError;
+          organisation = employerProfile.full_name || 'Your employer';
+        }
+        if (live) {
+          setStaffName(profile.full_name || user.email || 'Recruitment Staff');
+          setEmployerName(organisation);
+          setTeamRole(assignedRole);
+        }
       } catch (e) {
         if (live) setError(e.message || 'Unable to load the Recruitment Staff workspace.');
       } finally {
@@ -74,6 +93,7 @@ export default function RecruitmentStaffDashboard() {
             <p style={{ color: '#55d6c2', letterSpacing: 2, fontSize: 12, fontWeight: 800 }}>RECRUITMENT OPERATIONS</p>
             <h1 style={{ margin: '8px 0' }}>Recruitment Staff Workspace</h1>
             <p style={{ color: '#a9bdca', margin: 0 }}>Welcome, {staffName}. Coordinate recruitment activity and candidate follow-ups.</p>
+            {employerName && <p style={{ color: '#55d6c2', marginTop: 8 }}>Organisation: {employerName} · {teamRole.replace('_',' ')}</p>}
           </div>
           <button onClick={signOut} style={{ background: '#53d5c2', color: '#06202a', border: 0, borderRadius: 9, padding: '12px 18px', fontWeight: 700, cursor: 'pointer' }}>Sign out</button>
         </header>
@@ -107,7 +127,7 @@ export default function RecruitmentStaffDashboard() {
             <section style={{ ...panel, marginTop: 18 }}>
               <h2 style={{ marginTop: 0 }}>Access and approval rules</h2>
               <ul style={{ color: '#a9bdca', lineHeight: 1.8, paddingLeft: 22 }}>
-                <li>Staff accounts are invitation-only.</li>
+                <li>Employer-linked staff accounts require Employer Admin approval before access.</li>
                 <li>Recruitment Staff may review and verify employer details.</li>
                 <li>Only an active Super Admin can approve, activate or suspend an employer.</li>
                 <li>Candidate self-registration does not require Super Admin approval.</li>
