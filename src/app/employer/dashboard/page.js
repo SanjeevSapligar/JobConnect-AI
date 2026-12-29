@@ -154,6 +154,7 @@ export default function EmployerDashboard() {
             <section style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
               <div><h2 style={{ marginTop: 0 }}>Your vacancies</h2><p style={{ color: '#a9bdca', marginBottom: 0 }}>You have {jobs.length} visible job posting{jobs.length === 1 ? '' : 's'}.</p></div>
               <a href="/employer/applications" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>View applications</a>
+              {workspaceRole === 'EMPLOYER' && <a href="/employer/team" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>Manage team</a>}
               {canManageVacancies && <a href="/employer/jobs/new" style={{ padding: '13px 18px', borderRadius: 8, background: '#1b9e91', color: '#fff', fontWeight: 'bold', textDecoration: 'none' }}>+ Create a vacancy</a>}
             </section>
             <div style={{ marginTop: 18, display: 'grid', gap: 12 }}>
