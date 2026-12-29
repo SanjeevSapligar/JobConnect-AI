@@ -20,8 +20,7 @@ export default function InterviewRoom() {
       try {
         if (!db) throw new Error('Secure connection is not configured.');
         const { data: { user }, error: authError } = await db.auth.getUser();
-        if (authError) throw authError;
-        if (!user) { router.replace('/'); return; }
+        if (authError || !user) { if (live) setError('You are not signed in on this preview. Return to the JobConnect homepage, choose Interview Room, and sign in with your existing Candidate or Recruitment Staff credentials.'); return; }
         const { data: profile, error: profileError } = await db
           .from('profiles').select('role,status,full_name').eq('id', user.id).maybeSingle();
         if (profileError) throw profileError;
@@ -68,7 +67,7 @@ export default function InterviewRoom() {
         {loading ? (
           <section style={{ background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 24, marginTop: 22 }}>Verifying your existing JobConnect account…</section>
         ) : error ? (
-          <section role="alert" style={{ background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 24, marginTop: 22, color: '#ffb5a9' }}>{error}</section>
+          <section role="alert" style={{ background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 24, marginTop: 22, color: '#ffb5a9' }}>{error}<p style={{marginBottom:0,marginTop:14}}><a href="/" style={{color:'#55d6c2',fontWeight:700,textDecoration:'none'}}>← Go to JobConnect sign in</a></p></section>
         ) : (
           <section style={{ background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 24, marginTop: 22 }}>
             <p style={{ color: '#55d6c2', fontWeight: 700 }}>{staff ? 'RECRUITMENT STAFF ACCESS' : 'CANDIDATE ACCESS'}</p>
