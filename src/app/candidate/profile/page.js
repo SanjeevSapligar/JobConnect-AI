@@ -22,10 +22,6 @@ export default function CandidateProfile() {
   const [resumeBusy, setResumeBusy] = useState(false);
   const [companyOptions, setCompanyOptions] = useState([]);
   const [languageRows, setLanguageRows] = useState([]);
-  const [employmentRows, setEmploymentRows] = useState([]);
-  const [employmentDraft, setEmploymentDraft] = useState({ employer_name: '', job_title: '', expertise: '', employment_type: 'Full-time', start_date: '', end_date: '', is_current: true, responsibilities: '' });
-  const [editingEmploymentId, setEditingEmploymentId] = useState(null);
-  const [employmentBusy, setEmploymentBusy] = useState(false);
   const [newLanguage, setNewLanguage] = useState('English');
   const languageOptions = ['English','Hindi','Marathi','Gujarati','Bengali','Tamil','Telugu','Kannada','Malayalam','Punjabi','Odia','Urdu','Assamese','Kashmiri','Konkani','Manipuri','Nepali','Sanskrit','Sindhi','Other'];
   const proficiencyOptions = [{ value: 'BASIC', label: 'Basic' }, { value: 'CONVERSATIONAL', label: 'Conversational' }, { value: 'GOOD', label: 'Good' }, { value: 'FLUENT', label: 'Fluent' }];
@@ -43,16 +39,11 @@ export default function CandidateProfile() {
       if (!db) { setMessage('Supabase connection is not configured.'); return; }
       const { data: { user }, error: authError } = await db.auth.getUser();
       if (authError || !user) { if (active) setMessage('Please sign in to edit your candidate profile.'); return; }
-      const [{ data: profile, error: profileError }, { data: candidate, error }, { data: savedLanguages, error: languageError }, { data: savedEmployment, error: employmentError }] = await Promise.all([
         db.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
         db.from('candidates').select('phone,city,experience,education,current_ctc,preferred_role,expertise,preferred_location,preferred_companies,resume_link').eq('user_id', user.id).maybeSingle(),
         db.from('candidate_languages').select('id,language,spoken_proficiency,written_proficiency').eq('candidate_id', user.id).order('language'),
-        db.from('candidate_employment_history').select('id,employer_name,job_title,expertise,employment_type,start_date,end_date,is_current,responsibilities').eq('candidate_id', user.id).order('start_date', { ascending: false })
       ]);
       if (!active) return;
-      if (profileError || error || languageError || employmentError) { setMessage('Could not load your saved profile: ' + (profileError?.message || error?.message || languageError?.message || employmentError?.message)); return; }
-      setLanguageRows(savedLanguages || []);
-      setEmploymentRows(savedEmployment || []);
       setForm(current => ({
         ...current,
         full_name: profile?.full_name || user.user_metadata?.full_name || '',
@@ -87,48 +78,6 @@ export default function CandidateProfile() {
 
   function toggleCompany(company) {
     setForm(current => ({ ...current, preferred_companies: current.preferred_companies.includes(company) ? current.preferred_companies.filter(item => item !== company) : [...current.preferred_companies, company] }));
-  }
-
-  function resetEmploymentDraft() {
-    setEmploymentDraft({ employer_name: '', job_title: '', expertise: '', employment_type: 'Full-time', start_date: '', end_date: '', is_current: true, responsibilities: '' });
-    setEditingEmploymentId(null);
-  }
-
-  async function saveEmployment(e) {
-    e.preventDefault();
-    setMessage('');
-    if (!db) { setMessage('Supabase connection is not configured.'); return; }
-    if (!employmentDraft.employer_name.trim() || !employmentDraft.job_title.trim() || !employmentDraft.start_date) { setMessage('Please enter employer, designation and joining date.'); return; }
-    if (employmentDraft.is_current && employmentRows.some(row => row.is_current && row.id !== editingEmploymentId)) { setMessage('Please mark the previous current role as not current before adding another current role.'); return; }
-    setEmploymentBusy(true);
-    try {
-      const { data: { user }, error: authError } = await db.auth.getUser();
-      if (authError) throw authError;
-      if (!user) throw new Error('Please sign in again.');
-      const payload = { candidate_id: user.id, employer_name: employmentDraft.employer_name.trim(), job_title: employmentDraft.job_title.trim(), expertise: employmentDraft.expertise.trim() || null, employment_type: employmentDraft.employment_type || null, start_date: employmentDraft.start_date, end_date: employmentDraft.is_current ? null : (employmentDraft.end_date || null), is_current: employmentDraft.is_current, responsibilities: employmentDraft.responsibilities.trim() || null };
-      const query = editingEmploymentId ? db.from('candidate_employment_history').update(payload).eq('id', editingEmploymentId).eq('candidate_id', user.id) : db.from('candidate_employment_history').insert(payload);
-      const { error } = await query;
-      if (error) throw error;
-      const { data, error: reloadError } = await db.from('candidate_employment_history').select('id,employer_name,job_title,expertise,employment_type,start_date,end_date,is_current,responsibilities').eq('candidate_id', user.id).order('start_date', { ascending: false });
-      if (reloadError) throw reloadError;
-      setEmploymentRows(data || []); resetEmploymentDraft(); setMessage('Employment history saved successfully.');
-    } catch (error) { setMessage('Could not save employment history: ' + (error.message || 'Please try again.')); }
-    finally { setEmploymentBusy(false); }
-  }
-
-  function editEmployment(row) {
-    setEditingEmploymentId(row.id);
-    setEmploymentDraft({ employer_name: row.employer_name || '', job_title: row.job_title || '', expertise: row.expertise || '', employment_type: row.employment_type || 'Full-time', start_date: row.start_date || '', end_date: row.end_date || '', is_current: !!row.is_current, responsibilities: row.responsibilities || '' });
-    document.getElementById('employment-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
-  async function deleteEmployment(id) {
-    if (!window.confirm('Delete this employment record?')) return;
-    setEmploymentBusy(true);
-    const { error } = await db.from('candidate_employment_history').delete().eq('id', id);
-    if (error) setMessage('Could not delete employment record: ' + error.message);
-    else { setEmploymentRows(rows => rows.filter(row => row.id !== id)); if (editingEmploymentId === id) resetEmploymentDraft(); setMessage('Employment record deleted.'); }
-    setEmploymentBusy(false);
   }
 
   async function addCandidateLanguage() {
@@ -359,12 +308,6 @@ export default function CandidateProfile() {
               </div>)}
             </div>}
             <p style={{ color: '#829baa', fontSize: 12, margin: 0 }}>These are candidate-declared levels. Language accuracy scores and recruiter verification will be separate and are not generated yet.</p>
-          </section>
-
-          <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 16 }}>
-            <div><h2 style={{ margin: 0 }}>Employment history & career progression</h2><p style={{ color: '#a9bdca', margin: '8px 0 0', lineHeight: 1.5 }}>Keep your current and previous roles updated. Your current designation helps JobConnect understand your career progression and improve future job matching.</p></div>
-            {employmentRows.length === 0 ? <p style={{ color: '#a9bdca', margin: 0 }}>No employment history added yet.</p> : <div style={{ display: 'grid', gap: 12 }}>{employmentRows.map(row => <div key={row.id} style={{ border: '1px solid #345064', borderRadius: 10, padding: 15, display: 'grid', gap: 8 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><strong>{row.job_title} · {row.employer_name}</strong>{row.is_current && <span style={{ color: '#55d6c2', fontSize: 13 }}>Current role</span>}</div><span style={{ color: '#a9bdca', fontSize: 13 }}>{row.start_date} – {row.is_current ? 'Present' : (row.end_date || 'End date not provided')} · {row.employment_type || 'Employment type not specified'}</span>{row.expertise && <span style={{ color: '#a9bdca', fontSize: 13 }}>Expertise: {row.expertise}</span>}{row.responsibilities && <p style={{ color: '#dce9ef', margin: 0, whiteSpace: 'pre-wrap' }}>{row.responsibilities}</p>}<div style={{ display: 'flex', gap: 10 }}><button type="button" onClick={() => editEmployment(row)} disabled={employmentBusy} style={{ padding: '9px 14px', border: '1px solid #55d6c2', borderRadius: 8, background: 'transparent', color: '#55d6c2', cursor: 'pointer' }}>Edit</button><button type="button" onClick={() => deleteEmployment(row.id)} disabled={employmentBusy} style={{ padding: '9px 14px', border: '1px solid #a75a5a', borderRadius: 8, background: 'transparent', color: '#ffb5a9', cursor: 'pointer' }}>Delete</button></div></div>)}</div>}
-            <form id="employment-editor" onSubmit={saveEmployment} style={{ display: 'grid', gap: 14, borderTop: '1px solid #345064', paddingTop: 18 }}><h3 style={{ margin: 0 }}>{editingEmploymentId ? 'Edit employment record' : 'Add employment record'}</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14 }}><label style={labelStyle}>Employer / company name<input value={employmentDraft.employer_name} onChange={e => setEmploymentDraft(v => ({...v,employer_name:e.target.value}))} required style={inputStyle} placeholder="Company name" /></label><label style={labelStyle}>Designation / job title<input value={employmentDraft.job_title} onChange={e => setEmploymentDraft(v => ({...v,job_title:e.target.value}))} required style={inputStyle} placeholder="e.g. Advisor, Team Leader, Trainer" /></label><label style={labelStyle}>Area of expertise<input value={employmentDraft.expertise} onChange={e => setEmploymentDraft(v => ({...v,expertise:e.target.value}))} style={inputStyle} placeholder="e.g. Collections, Sales, Customer Service" /></label><label style={labelStyle}>Employment type<select value={employmentDraft.employment_type} onChange={e => setEmploymentDraft(v => ({...v,employment_type:e.target.value}))} style={inputStyle}><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Internship</option><option>Temporary</option><option>Freelance</option></select></label><label style={labelStyle}>Joining date<input type="date" value={employmentDraft.start_date} onChange={e => setEmploymentDraft(v => ({...v,start_date:e.target.value}))} required style={inputStyle} /></label><label style={labelStyle}>Last working date<input type="date" value={employmentDraft.end_date} disabled={employmentDraft.is_current} onChange={e => setEmploymentDraft(v => ({...v,end_date:e.target.value}))} style={{...inputStyle,opacity:employmentDraft.is_current ? .55 : 1}} /></label></div><label style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#dce9ef' }}><input type="checkbox" checked={employmentDraft.is_current} onChange={e => setEmploymentDraft(v => ({...v,is_current:e.target.checked,end_date:e.target.checked?'':v.end_date}))} /> I currently work here</label><label style={labelStyle}>Responsibilities and achievements<textarea value={employmentDraft.responsibilities} onChange={e => setEmploymentDraft(v => ({...v,responsibilities:e.target.value}))} rows={4} style={inputStyle} placeholder="Briefly describe your responsibilities and achievements" /></label><div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><button type="submit" disabled={employmentBusy} style={{ padding: '12px 18px', border: 0, borderRadius: 8, background: '#1b9e91', color: 'white', fontWeight: 'bold', cursor: 'pointer' }}>{employmentBusy ? 'Saving…' : editingEmploymentId ? 'Update employment' : 'Add employment'}</button>{editingEmploymentId && <button type="button" onClick={resetEmploymentDraft} style={{ padding: '12px 18px', border: '1px solid #829baa', borderRadius: 8, background: 'transparent', color: '#dce9ef', cursor: 'pointer' }}>Cancel edit</button>}</div></form>
           </section>
 
           <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 14 }}>
