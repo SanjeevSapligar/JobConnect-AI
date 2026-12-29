@@ -138,6 +138,7 @@ DECLARE
   selected_role text;
   selected_employer_id uuid;
   selected_team_role text;
+  selected_request_source text;
 BEGIN
   selected_role := COALESCE(NEW.raw_user_meta_data ->> 'role','CANDIDATE');
 
@@ -169,11 +170,13 @@ BEGIN
       'EMPLOYER_TEAM','PENDING'
     );
 
+    selected_request_source := CASE WHEN NEW.invited_at IS NOT NULL THEN 'INVITATION' ELSE 'SELF_REQUEST' END;
+
     INSERT INTO public.employer_team_memberships(
       employer_id,user_id,team_role,status,request_source
     )
     VALUES (
-      selected_employer_id,NEW.id,selected_team_role,'PENDING','SELF_REQUEST'
+      selected_employer_id,NEW.id,selected_team_role,'PENDING',selected_request_source
     )
     ON CONFLICT (employer_id,user_id) DO NOTHING;
 
