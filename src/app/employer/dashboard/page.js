@@ -11,6 +11,7 @@ export default function EmployerDashboard() {
   const [company, setCompany] = useState('Employer');
   const [contactName, setContactName] = useState('');
   const [jobs, setJobs] = useState([]);
+  const [recruiterAssignments, setRecruiterAssignments] = useState([]);
   const [workspaceRole, setWorkspaceRole] = useState('EMPLOYER');
   const [teamRole, setTeamRole] = useState('');
   const [loading, setLoading] = useState(true);
@@ -72,6 +73,27 @@ export default function EmployerDashboard() {
         const { data: jobRows, error: jobsError } = await jobQuery;
         if (jobsError) throw jobsError;
 
+        let assignmentOverview = [];
+        if (accessRole === 'EMPLOYER') {
+          const [{ data: assignmentRows, error: assignmentError }, { data: memberRows, error: memberError }] = await Promise.all([
+            db.from('employer_team_job_assignments')
+              .select('id,user_id,job_id,created_at')
+              .eq('employer_id', employerId)
+              .order('created_at', { ascending: false }),
+            db.rpc('employer_get_team_member_details')
+          ]);
+          if (assignmentError) throw assignmentError;
+          if (memberError) throw memberError;
+          const memberMap = Object.fromEntries((memberRows || []).map(row => [row.user_id, row]));
+          const jobMap = Object.fromEntries((jobRows || []).map(row => [row.id, row]));
+          assignmentOverview = (assignmentRows || []).map(row => ({
+            ...row,
+            recruiterName: memberMap[row.user_id]?.full_name || 'Recruitment Staff',
+            recruiterEmail: memberMap[row.user_id]?.email || '',
+            vacancyTitle: jobMap[row.job_id]?.title || 'Vacancy'
+          }));
+        }
+
         let brandingUrl = '';
         if (accessRole === 'EMPLOYER') {
           const { data: branding, error: brandingError } = await db.from('employer_branding')
@@ -83,6 +105,7 @@ export default function EmployerDashboard() {
           setCompany(user.user_metadata?.company_name || 'Employer Workspace');
           setContactName(profile.full_name || user.user_metadata?.full_name || '');
           setJobs(jobRows || []);
+          setRecruiterAssignments(assignmentOverview);
           setLogoUrl(brandingUrl);
           setWorkspaceRole(accessRole);
           setTeamRole(membershipRole);
@@ -157,6 +180,18 @@ export default function EmployerDashboard() {
               {workspaceRole === 'EMPLOYER' && <a href="/employer/team" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>Manage team</a>}
               {canManageVacancies && <a href="/employer/jobs/new" style={{ padding: '13px 18px', borderRadius: 8, background: '#1b9e91', color: '#fff', fontWeight: 'bold', textDecoration: 'none' }}>+ Create a vacancy</a>}
             </section>
+            {workspaceRole === 'EMPLOYER' && <section style={{ ...panel, marginTop: 18 }}>
+              <h2 style={{ marginTop: 0 }}>Recruiter vacancy assignments</h2>
+              <p style={{ color: '#a9bdca' }}>View which recruitment staff member is responsible for each assigned vacancy.</p>
+              {!recruiterAssignments.length ? <p style={{ color: '#a9bdca' }}>No vacancies have been assigned to recruitment staff yet. Open Manage team to assign vacancies.</p> :
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {recruiterAssignments.map(row => <article key={row.id} style={{ background: '#071b2a', border: '1px solid #29475b', borderRadius: 10, padding: 14 }}>
+                    <strong>{row.vacancyTitle}</strong>
+                    <p style={{ color: '#a9bdca', margin: '6px 0 0' }}>Assigned to: {row.recruiterName}{row.recruiterEmail ? ' · ' + row.recruiterEmail : ''}</p>
+                    <small style={{ color: '#829baa' }}>Assigned {new Date(row.created_at).toLocaleDateString('en-IN')}</small>
+                  </article>)}
+                </div>}
+            </section>}
             <div style={{ marginTop: 18, display: 'grid', gap: 12 }}>
               {jobs.length === 0 ? <section style={panel}><h3>No assigned vacancies yet</h3><p style={{ color: '#a9bdca' }}>{teamRole === 'RECRUITER' ? 'Your Employer Admin has not assigned a vacancy to you yet.' : 'Create your first vacancy. Once published, it can appear in relevant candidate job matches.'}</p></section> :
                 jobs.map(job => <article key={job.id} style={panel}>
