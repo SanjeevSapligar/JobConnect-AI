@@ -2,11 +2,172 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,db=url&&key?createClient(url,key):null;
-const panel={background:'#102638',border:'1px solid #29475b',borderRadius:14,padding:22};
-export default function EmployerDashboard(){
- const [company,setCompany]=useState('Employer'); const [contactName,setContactName]=useState(''); const [jobs,setJobs]=useState([]); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [logoUrl,setLogoUrl]=useState(''); const [logoFile,setLogoFile]=useState(null); const [logoBusy,setLogoBusy]=useState(false); const [logoMessage,setLogoMessage]=useState('');
- useEffect(()=>{let live=true;async function load(){try{if(!db)throw Error('Supabase connection is not configured.');const {data:{user},error:ae}=await db.auth.getUser();if(ae)throw ae;if(!user)throw Error('Your employer login session is not available on this website address. Please sign in again using the Employer portal below.');const [{data:p,error:pe},{data:j,error:je},{data:b,error:be}]=await Promise.all([db.from('profiles').select('role,status,full_name').eq('id',user.id).single(),db.from('jobs').select('id,title,number_of_positions,location,status,created_at').eq('employer_id',user.id).order('created_at',{ascending:false}),db.from('employer_branding').select('logo_url').eq('employer_id',user.id).maybeSingle()]);if(pe)throw pe;if(je)throw je;if(be)throw be;if(p.role!=='EMPLOYER')throw Error('This workspace is for employer accounts only.');if(p.status!=='ACTIVE')throw Error('Your employer account is awaiting approval. You can access job posting after Super Admin activation.');if(live){setCompany(user.user_metadata?.company_name||'Company name not provided');setContactName(p.full_name||user.user_metadata?.full_name||'');setJobs(j||[]);setLogoUrl(b?.logo_url||'');}}catch(e){if(live)setError(e.message||'Unable to load employer workspace.');}finally{if(live)setLoading(false);}}load();return()=>{live=false}},[]);
- async function saveLogo(){setLogoMessage('');if(!db||!logoFile)return;const allowed=['image/png','image/jpeg','image/webp','image/svg+xml'];if(!allowed.includes(logoFile.type)||logoFile.size>2*1024*1024){setLogoMessage('Choose a PNG, JPG, WEBP or SVG logo up to 2 MB.');return;}setLogoBusy(true);try{const {data:{user},error:ae}=await db.auth.getUser();if(ae)throw ae;if(!user)throw Error('Please sign in again.');const ext=logoFile.name.split('.').pop().toLowerCase();const path=user.id+'/logo-'+Date.now()+'.'+ext;const {error:ue}=await db.storage.from('employer-logos').upload(path,logoFile,{upsert:true,contentType:logoFile.type});if(ue)throw ue;const {data}=db.storage.from('employer-logos').getPublicUrl(path);const publicUrl=data.publicUrl;const {error:se}=await db.from('employer_branding').upsert({employer_id:user.id,logo_url:publicUrl,updated_at:new Date().toISOString()},{onConflict:'employer_id'});if(se)throw se;setLogoUrl(publicUrl);setLogoFile(null);setLogoMessage('Company logo saved successfully.');}catch(e){setLogoMessage('Could not save logo: '+(e.message||'Please try again.'));}finally{setLogoBusy(false);}}
- return <main style={{minHeight:'100vh',background:'#071522',color:'#eef6fa',fontFamily:'Arial,sans-serif',padding:'32px 20px'}}><div style={{maxWidth:1050,margin:'0 auto'}}><a href="/" style={{color:'#55d6c2'}}>← Back to JobConnect</a><header style={{margin:'28px 0'}}><p style={{color:'#55d6c2',letterSpacing:2}}>EMPLOYER WORKSPACE</p><h1>Welcome, {company}</h1><p style={{color:'#a9bdca'}}>Create vacancies, manage hiring and review candidate applications.</p>{contactName&&<p style={{color:'#829baa',fontSize:14}}>Account holder: {contactName}</p>}</header>{loading?<section style={panel}>Loading employer workspace…</section>:error?<section style={{...panel,color:'#ffb5a9'}}>{error}</section>:<><section style={{...panel,marginBottom:18}}><h2 style={{marginTop:0}}>Company branding</h2><p style={{color:'#a9bdca'}}>Upload your company logo. It will appear beside your company name in the candidate Preferred Companies list and on the JobConnect homepage after approval.</p><div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}>{logoUrl&&<img src={logoUrl} alt="Company logo" style={{width:76,height:76,objectFit:'contain',background:'#fff',borderRadius:10,padding:6}}/>}<input type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" onChange={e=>setLogoFile(e.target.files?.[0]||null)} style={{color:'#eef6fa',maxWidth:360}}/><button type="button" disabled={!logoFile||logoBusy} onClick={saveLogo} style={{padding:'12px 18px',border:0,borderRadius:8,background:'#1b9e91',color:'#fff',fontWeight:'bold',cursor:'pointer'}}>{logoBusy?'Uploading…':'Upload logo'}</button></div>{logoMessage&&<p role="status" style={{color:'#55d6c2'}}>{logoMessage}</p>}<small style={{color:'#829baa'}}>PNG, JPG, WEBP or SVG · Maximum 2 MB</small></section><section style={{...panel,display:'flex',justifyContent:'space-between',gap:18,alignItems:'center',flexWrap:'wrap'}}><div><h2 style={{marginTop:0}}>Your vacancies</h2><p style={{color:'#a9bdca',marginBottom:0}}>You have {jobs.length} job posting{jobs.length===1?'':'s'}.</p></div><a href="/employer/applications" style={{padding:"13px 18px",borderRadius:8,background:"#263e50",color:"#eef6fa",fontWeight:"bold",textDecoration:"none",border:"1px solid #496174"}}>View applications</a><a href="/employer/jobs/new" style={{padding:'13px 18px',borderRadius:8,background:'#1b9e91',color:'#fff',fontWeight:'bold',textDecoration:'none'}}>+ Create a vacancy</a></section><div style={{marginTop:18,display:'grid',gap:12}}>{jobs.length===0?<section style={panel}><h3>No vacancies posted yet</h3><p style={{color:'#a9bdca'}}>Create your first vacancy. Once published, it can appear in relevant candidate job matches.</p></section>:jobs.map(job=><article key={job.id} style={panel}><div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><div><h3 style={{margin:'0 0 8px'}}>{job.title}</h3><p style={{color:'#a9bdca',margin:0}}>{job.location}</p><p style={{color:'#55d6c2',margin:'8px 0 0',fontWeight:'bold'}}>Positions required: {job.number_of_positions??1}</p></div><span style={{color:job.status==='ACTIVE'?'#55d6c2':'#f3c878'}}>{job.status}</span></div><p style={{color:'#829baa',fontSize:13}}>Posted {new Date(job.created_at).toLocaleDateString('en-IN')}</p></article>)}</div></>}</div></main>
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const db = url && key ? createClient(url, key) : null;
+const panel = { background: '#102638', border: '1px solid #29475b', borderRadius: 14, padding: 22 };
+
+export default function EmployerDashboard() {
+  const [company, setCompany] = useState('Employer');
+  const [contactName, setContactName] = useState('');
+  const [jobs, setJobs] = useState([]);
+  const [workspaceRole, setWorkspaceRole] = useState('EMPLOYER');
+  const [teamRole, setTeamRole] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [logoFile, setLogoFile] = useState(null);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoMessage, setLogoMessage] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    async function load() {
+      try {
+        if (!db) throw Error('Supabase connection is not configured.');
+        const { data: { user }, error: authError } = await db.auth.getUser();
+        if (authError) throw authError;
+        if (!user) throw Error('Please sign in again using the Employer portal.');
+
+        const { data: profile, error: profileError } = await db.from('profiles')
+          .select('role,status,full_name').eq('id', user.id).single();
+        if (profileError) throw profileError;
+
+        let employerId = user.id;
+        let accessRole = 'EMPLOYER';
+        let membershipRole = '';
+        if (profile.role === 'EMPLOYER' && profile.status === 'ACTIVE') {
+          employerId = user.id;
+        } else if (profile.role === 'EMPLOYER_TEAM' && profile.status === 'ACTIVE') {
+          const { data: memberships, error: membershipError } = await db.from('employer_team_memberships')
+            .select('employer_id,team_role,status').eq('user_id', user.id).eq('status', 'APPROVED');
+          if (membershipError) throw membershipError;
+          if (!memberships?.length) throw Error('Your employer team access is awaiting approval.');
+          if (memberships.length !== 1) throw Error('This account has more than one employer workspace. Please contact your Employer Admin.');
+          employerId = memberships[0].employer_id;
+          membershipRole = memberships[0].team_role;
+          accessRole = 'EMPLOYER_TEAM';
+        } else {
+          throw Error('Your employer account or team membership is not active.');
+        }
+
+        let jobQuery = db.from('jobs')
+          .select('id,title,number_of_positions,location,status,created_at')
+          .eq('employer_id', employerId).order('created_at', { ascending: false });
+        if (membershipRole === 'RECRUITER') {
+          const { data: assignments, error: assignmentError } = await db.from('employer_team_job_assignments')
+            .select('job_id').eq('employer_id', employerId).eq('user_id', user.id);
+          if (assignmentError) throw assignmentError;
+          const assignedIds = (assignments || []).map(row => row.job_id);
+          if (!assignedIds.length) {
+            if (live) {
+              setCompany('Employer Workspace'); setContactName(profile.full_name || '');
+              setWorkspaceRole(accessRole); setTeamRole(membershipRole); setJobs([]);
+            }
+            return;
+          }
+          jobQuery = db.from('jobs').select('id,title,number_of_positions,location,status,created_at')
+            .in('id', assignedIds).order('created_at', { ascending: false });
+        }
+        const { data: jobRows, error: jobsError } = await jobQuery;
+        if (jobsError) throw jobsError;
+
+        let brandingUrl = '';
+        if (accessRole === 'EMPLOYER') {
+          const { data: branding, error: brandingError } = await db.from('employer_branding')
+            .select('logo_url').eq('employer_id', employerId).maybeSingle();
+          if (brandingError) throw brandingError;
+          brandingUrl = branding?.logo_url || '';
+        }
+        if (live) {
+          setCompany(user.user_metadata?.company_name || 'Employer Workspace');
+          setContactName(profile.full_name || user.user_metadata?.full_name || '');
+          setJobs(jobRows || []);
+          setLogoUrl(brandingUrl);
+          setWorkspaceRole(accessRole);
+          setTeamRole(membershipRole);
+        }
+      } catch (error) {
+        if (live) setError(error.message || 'Unable to load employer workspace.');
+      } finally {
+        if (live) setLoading(false);
+      }
+    }
+    load();
+    return () => { live = false; };
+  }, []);
+
+  async function saveLogo() {
+    setLogoMessage('');
+    if (!db || !logoFile || workspaceRole !== 'EMPLOYER') return;
+    const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+    if (!allowed.includes(logoFile.type) || logoFile.size > 2 * 1024 * 1024) {
+      setLogoMessage('Choose a PNG, JPG, WEBP or SVG logo up to 2 MB.');
+      return;
+    }
+    setLogoBusy(true);
+    try {
+      const { data: { user }, error: authError } = await db.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw Error('Please sign in again.');
+      const extension = logoFile.name.split('.').pop().toLowerCase();
+      const path = user.id + '/logo-' + Date.now() + '.' + extension;
+      const { error: uploadError } = await db.storage.from('employer-logos')
+        .upload(path, logoFile, { upsert: true, contentType: logoFile.type });
+      if (uploadError) throw uploadError;
+      const { data } = db.storage.from('employer-logos').getPublicUrl(path);
+      const { error: saveError } = await db.from('employer_branding').upsert({
+        employer_id: user.id, logo_url: data.publicUrl, updated_at: new Date().toISOString()
+      }, { onConflict: 'employer_id' });
+      if (saveError) throw saveError;
+      setLogoUrl(data.publicUrl); setLogoFile(null); setLogoMessage('Company logo saved successfully.');
+    } catch (error) {
+      setLogoMessage('Could not save logo: ' + (error.message || 'Please try again.'));
+    } finally { setLogoBusy(false); }
+  }
+
+  const canManageVacancies = workspaceRole === 'EMPLOYER' || teamRole === 'HR_MANAGER';
+  return (
+    <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', fontFamily: 'Arial,sans-serif', padding: '32px 20px' }}>
+      <div style={{ maxWidth: 1050, margin: '0 auto' }}>
+        <a href="/" style={{ color: '#55d6c2' }}>← Back to JobConnect</a>
+        <header style={{ margin: '28px 0' }}>
+          <p style={{ color: '#55d6c2', letterSpacing: 2 }}>EMPLOYER WORKSPACE</p>
+          <h1>Welcome, {company}</h1>
+          <p style={{ color: '#a9bdca' }}>Create vacancies, manage hiring and review candidate applications.</p>
+          {contactName && <p style={{ color: '#829baa', fontSize: 14 }}>Signed in as: {contactName}</p>}
+          {teamRole && <p style={{ color: '#55d6c2', fontSize: 13 }}>Team access: {teamRole.replace('_', ' ')}</p>}
+        </header>
+        {loading ? <section style={panel}>Loading employer workspace…</section> :
+          error ? <section role="alert" style={{ ...panel, color: '#ffb5a9' }}>{error}</section> : <>
+            {workspaceRole === 'EMPLOYER' && <section style={{ ...panel, marginBottom: 18 }}>
+              <h2 style={{ marginTop: 0 }}>Company branding</h2>
+              <p style={{ color: '#a9bdca' }}>Upload your company logo. It will appear beside your company name in the candidate Preferred Companies list and on the JobConnect homepage after approval.</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                {logoUrl && <img src={logoUrl} alt="Company logo" style={{ width: 76, height: 76, objectFit: 'contain', background: '#fff', borderRadius: 10, padding: 6 }} />}
+                <input type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" onChange={event => setLogoFile(event.target.files?.[0] || null)} style={{ color: '#eef6fa', maxWidth: 360 }} />
+                <button type="button" disabled={!logoFile || logoBusy} onClick={saveLogo} style={{ padding: '12px 18px', border: 0, borderRadius: 8, background: '#1b9e91', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}>{logoBusy ? 'Uploading…' : 'Upload logo'}</button>
+              </div>
+              {logoMessage && <p role="status" style={{ color: '#55d6c2' }}>{logoMessage}</p>}
+              <small style={{ color: '#829baa' }}>PNG, JPG, WEBP or SVG · Maximum 2 MB</small>
+            </section>}
+            <section style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div><h2 style={{ marginTop: 0 }}>Your vacancies</h2><p style={{ color: '#a9bdca', marginBottom: 0 }}>You have {jobs.length} visible job posting{jobs.length === 1 ? '' : 's'}.</p></div>
+              <a href="/employer/applications" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>View applications</a>
+              {canManageVacancies && <a href="/employer/jobs/new" style={{ padding: '13px 18px', borderRadius: 8, background: '#1b9e91', color: '#fff', fontWeight: 'bold', textDecoration: 'none' }}>+ Create a vacancy</a>}
+            </section>
+            <div style={{ marginTop: 18, display: 'grid', gap: 12 }}>
+              {jobs.length === 0 ? <section style={panel}><h3>No assigned vacancies yet</h3><p style={{ color: '#a9bdca' }}>{teamRole === 'RECRUITER' ? 'Your Employer Admin has not assigned a vacancy to you yet.' : 'Create your first vacancy. Once published, it can appear in relevant candidate job matches.'}</p></section> :
+                jobs.map(job => <article key={job.id} style={panel}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                    <div><h3 style={{ margin: '0 0 8px' }}>{job.title}</h3><p style={{ color: '#a9bdca', margin: 0 }}>{job.location}</p><p style={{ color: '#55d6c2', margin: '8px 0 0', fontWeight: 'bold' }}>Positions required: {job.number_of_positions ?? 1}</p></div>
+                    <span style={{ color: job.status === 'ACTIVE' ? '#55d6c2' : '#f3c878' }}>{job.status}</span>
+                  </div>
+                  <p style={{ color: '#829baa', fontSize: 13 }}>Posted {new Date(job.created_at).toLocaleDateString('en-IN')}</p>
+                </article>)}
+            </div>
+          </>}
+      </div>
+    </main>
+  );
 }
