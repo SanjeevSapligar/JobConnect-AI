@@ -228,8 +228,8 @@ export default function CandidateProfile() {
   }
 
   return (
-    <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', padding: '36px 20px', fontFamily: 'Arial,sans-serif' }}>
-      <div style={{ maxWidth: 920, margin: '0 auto' }}>
+    <main className="candidate-profile-page" style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', padding: '36px 20px', fontFamily: 'Arial,sans-serif', width: '100%', minWidth: 0 }}>
+      <div className="candidate-profile-container" style={{ maxWidth: 920, width: '100%', minWidth: 0, margin: '0 auto' }}>
         <a href="/candidate/dashboard" style={{ color: '#55d6c2', textDecoration: 'none' }}>← Back to Candidate Dashboard</a>
         <header style={{ margin: '24px 0' }}>
           <p style={{ color: '#55d6c2', letterSpacing: 2, fontSize: 13 }}>CANDIDATE WORKSPACE</p>
@@ -250,7 +250,7 @@ export default function CandidateProfile() {
         <form onSubmit={submit} style={{ display: 'grid', gap: 20 }}>
           <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 16 }}>
             <h2 style={{ margin: 0 }}>Personal information</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
+            <div className="candidate-profile-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
               <label style={labelStyle}>Full name<input name="full_name" value={form.full_name} onChange={update} required style={inputStyle} placeholder="Your full name" /></label>
               <label style={labelStyle}>Mobile number<input name="phone" value={form.phone} onChange={update} required style={inputStyle} placeholder="10-digit mobile number" inputMode="tel" /></label>
               <label style={labelStyle}>Current city<input name="city" value={form.city} onChange={update} required style={inputStyle} placeholder="City" /></label>
@@ -271,10 +271,10 @@ export default function CandidateProfile() {
               </label>
               <label style={labelStyle}>Preferred job location<input name="preferred_location" value={form.preferred_location} onChange={update} required style={inputStyle} placeholder="City / State / Work from home" /></label>
             </div>
-            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:16}}>
+            <div className="candidate-profile-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:16}}>
               <div style={labelStyle}>
                 <span>Areas of expertise (select all that apply)</span>
-                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:10}}>
+                <div className="candidate-expertise-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:10}}>
                   {['Sales & Lead Generation','Collections','Customer Care','Technical Support','Back Office / Non-Voice','Training','Quality','Operations','Recruitment'].map(item => {
                     const selected = form.expertise.split(',').map(value => value.trim()).filter(Boolean);
                     return <label key={item} style={{display:'flex',alignItems:'center',gap:10,background:'#102536',border:'1px solid #345064',borderRadius:9,padding:'12px 14px',minHeight:48,boxSizing:'border-box'}}>
@@ -307,7 +307,7 @@ export default function CandidateProfile() {
               <button type="button" disabled={languageOptions.every(item => languageRows.some(row => row.language === item))} onClick={addCandidateLanguage} style={{ padding: '13px 18px', border: 0, borderRadius: 9, background: '#1b9e91', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>+ Add language</button>
             </div>
             {languageRows.length === 0 ? <p style={{ color: '#a9bdca', margin: 0 }}>No languages added yet.</p> : <div style={{ display: 'grid', gap: 12 }}>
-              {languageRows.map((row,index) => <div key={row.id || row.language} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,1fr) repeat(2,minmax(160px,1fr)) auto', gap: 12, alignItems: 'end', border: '1px solid #345064', borderRadius: 10, padding: 14 }}>
+              {languageRows.map((row,index) => <div key={row.id || row.language} className="candidate-language-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,1fr) repeat(2,minmax(160px,1fr)) auto', gap: 12, alignItems: 'end', border: '1px solid #345064', borderRadius: 10, padding: 14 }}>
                 <strong style={{ paddingBottom: 12 }}>{row.language}</strong>
                 <label style={labelStyle}>Spoken proficiency
                   <select value={row.spoken_proficiency} onChange={e => updateCandidateLanguage(row.id, 'spoken_proficiency', e.target.value)} style={inputStyle}>{proficiencyOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
