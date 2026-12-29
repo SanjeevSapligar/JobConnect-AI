@@ -3,6 +3,7 @@ export default function manifest() {
     id: '/',
     name: 'JobConnect AI',
     short_name: 'JobConnect',
+    // JC brand mark is shared with the installed app icon.
     description: 'Find BPO and call-centre jobs, manage recruitment and connect with hiring teams across India.',
     start_url: '/',
     scope: '/',
