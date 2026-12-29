@@ -260,7 +260,7 @@ export default function CandidateProfile() {
 
           <section style={{ background: '#102638', padding: 22, borderRadius: 14, border: '1px solid #29475b', display: 'grid', gap: 16 }}>
             <h2 style={{ margin: 0 }}>Career preferences</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
+            <div className="candidate-profile-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
               <label style={labelStyle}>Work experience<input name="experience" value={form.experience} onChange={update} required style={inputStyle} placeholder="Fresher / 2 years / 5+ years" /></label>
               <label style={labelStyle}>Current / last drawn CTC (₹ per annum, optional)<input name="current_ctc" type="number" min="0" step="1000" value={form.current_ctc} onChange={update} style={inputStyle} placeholder="Leave blank if fresher" /><small style={{color:'#829baa'}}>Enter your current or most recent annual CTC. Freshers can leave this blank.</small></label>
               <label style={labelStyle}>Preferred job role
