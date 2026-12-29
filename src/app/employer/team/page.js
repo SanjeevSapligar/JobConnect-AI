@@ -33,7 +33,7 @@ export default function EmployerTeamPage() {
       .select('role,status').eq('id', user.id).single();
     if (profileError) throw profileError;
     if (profile.role !== 'EMPLOYER' || profile.status !== 'ACTIVE') {
-      throw Error('Only an active Employer Admin can manage the company team.');
+      throw Error('Only an active Hiring Manager can manage the recruitment team.');
     }
     setEmployerId(user.id);
 
@@ -125,9 +125,9 @@ export default function EmployerTeamPage() {
   return (
     <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', fontFamily: 'Arial,sans-serif', padding: '32px 20px' }}>
       <div style={{ maxWidth: 1050, margin: '0 auto' }}>
-        <a href="/employer/dashboard" style={{ color: '#55d6c2' }}>← Back to Employer Workspace</a>
+        <a href="/employer/dashboard" style={{ color: '#55d6c2' }}>← Back to Hiring Manager Workspace</a>
         <header style={{ margin: '26px 0' }}>
-          <p style={{ color: '#55d6c2', letterSpacing: 2 }}>EMPLOYER ADMIN</p>
+          <p style={{ color: '#55d6c2', letterSpacing: 2 }}>HIRING MANAGER</p>
           <h1>Team management</h1>
           <p style={{ color: '#a9bdca' }}>Review team access requests and assign vacancies to approved recruiters.</p>
         </header>
@@ -136,7 +136,7 @@ export default function EmployerTeamPage() {
         {loading ? <section style={panel}>Loading team…</section> : !error || members.length ? <>
           <section style={{ ...panel, marginBottom: 18 }}>
             <h2 style={{ marginTop: 0 }}>Invite a team member</h2>
-            <p style={{ color: '#a9bdca' }}>Send an invitation to an HR Manager or Recruiter. Invitation acceptance does not grant access; you must approve the resulting pending request.</p>
+            <p style={{ color: '#a9bdca' }}>Send an invitation to an HR Manager or Recruiter. Invitation acceptance does not grant access; the Hiring Manager must approve the resulting pending request.</p>
             <form onSubmit={sendInvitation} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12, alignItems: 'end' }}>
               <label style={{ display: 'grid', gap: 7, color: '#a9bdca', fontSize: 13 }}>Full name
                 <input required maxLength={120} value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Team member name" style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }} />
