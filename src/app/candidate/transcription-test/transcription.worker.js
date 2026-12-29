@@ -27,7 +27,7 @@ self.onmessage = async event => {
       const result = await transcriber(segment, options);
       if (result?.text?.trim()) parts.push(result.text.trim());
     }
-    self.postMessage({ type: 'done', text: parts.join('\\n\\n'), total });
+    self.postMessage({ type: 'done', text: parts.join('\n\n'), total });
   } catch (error) {
     self.postMessage({ type: 'error', message: error?.message || 'Unknown transcription error' });
   }
