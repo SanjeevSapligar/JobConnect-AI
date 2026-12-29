@@ -39,11 +39,22 @@ export default function CandidateProfile() {
       if (!db) { setMessage('Supabase connection is not configured.'); return; }
       const { data: { user }, error: authError } = await db.auth.getUser();
       if (authError || !user) { if (active) setMessage('Please sign in to edit your candidate profile.'); return; }
+      const [
+        { data: profile, error: profileError },
+        { data: candidate, error: candidateError },
+        { data: languages, error: languagesError }
+      ] = await Promise.all([
         db.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
         db.from('candidates').select('phone,city,experience,education,current_ctc,preferred_role,expertise,preferred_location,preferred_companies,resume_link').eq('user_id', user.id).maybeSingle(),
-        db.from('candidate_languages').select('id,language,spoken_proficiency,written_proficiency').eq('candidate_id', user.id).order('language'),
+        db.from('candidate_languages').select('id,language,spoken_proficiency,written_proficiency').eq('candidate_id', user.id).order('language')
       ]);
+      if (profileError || candidateError || languagesError) {
+        const loadError = profileError || candidateError || languagesError;
+        if (active) setMessage('Could not load profile: ' + loadError.message);
+        return;
+      }
       if (!active) return;
+      setLanguageRows(languages || []);
       setForm(current => ({
         ...current,
         full_name: profile?.full_name || user.user_metadata?.full_name || '',
