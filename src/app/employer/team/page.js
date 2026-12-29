@@ -49,14 +49,11 @@ export default function EmployerTeamPage() {
     if (jobsError) throw jobsError;
     if (assignmentError) throw assignmentError;
 
-    const userIds = [...new Set((memberships || []).map(row => row.user_id))];
-    let profileMap = {};
-    if (userIds.length) {
-      const { data: profiles, error: profilesError } = await db.from('profiles')
-        .select('id,email,full_name,status').in('id', userIds);
-      if (profilesError) throw profilesError;
-      profileMap = Object.fromEntries((profiles || []).map(row => [row.id, row]));
-    }
+    const { data: memberDetails, error: memberDetailsError } = await db.rpc('employer_get_team_member_details');
+    if (memberDetailsError) throw new Error('Team requests loaded, but member names and email addresses could not be retrieved. Apply the employer team details SQL update, then refresh. Details: ' + memberDetailsError.message);
+    const profileMap = Object.fromEntries((memberDetails || []).map(row => [row.user_id, {
+      id: row.user_id, email: row.email, full_name: row.full_name, status: row.profile_status
+    }]));
     setMembers((memberships || []).map(row => ({ ...row, profile: profileMap[row.user_id] || {} })));
     setJobs(jobRows || []);
     setAssignments(assignmentRows || []);
