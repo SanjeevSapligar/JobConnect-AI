@@ -581,7 +581,7 @@ export default function InterviewPage() {
     const expertiseLabel = (candidate.expertise || candidate.role || 'your selected').trim();
     const candidateName = (candidate.name || '').trim();
     const personalGreeting = candidateName ? candidateName + ', welcome to JobConnect AI. ' : 'Welcome to JobConnect AI. ';
-    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask role-related questions. You may answer naturally in English, Hindi or a mix of both. Please answer in whichever language feels most natural to you, whether English, Hindi or a mix of both. Your response language will be noted, and one question near the end will invite you to respond in English so recruiters can understand your English communication level. Are you ready to begin? Please say yes or haan.';
+    const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask role-related questions. Please answer all questions in English. Explain your thoughts clearly and confidently, using complete answers wherever possible. We will assess your English communication, including fluency, vocabulary, clarity and your ability to maintain English while explaining your ideas. Please answer in English throughout the interview. Are you ready to begin? Please say yes.';
 
     const recognition = new Recognition();
     recognition.lang = 'hi-IN';
@@ -705,7 +705,7 @@ export default function InterviewPage() {
       const { error: insertError } = await db.from('interview_sessions').insert({
         id, candidate_id: user.id, preferred_role: candidate.role || null,
         expertise: candidate.expertise || null, interview_language: detectedLanguageRef.current, duration_seconds: elapsed,
-        language_assessment: { primary_language: detectedLanguageRef.current, english_sample_transcript: englishSampleRef.current, assessment_status: 'PENDING_RECRUITER_REVIEW' },
+        language_assessment: { primary_language: detectedLanguageRef.current, english_sample_transcript: englishSampleRef.current, assessment_status: 'PENDING_RECRUITER_REVIEW', english_proficiency: 'PENDING_EVIDENCE_REVIEW', proficiency_scale: ['GOOD', 'AVERAGE', 'POOR'], language_switching_observation: 'PENDING_TRANSCRIPT_REVIEW', assessment_guidance: 'Assess English fluency, vocabulary, clarity and ability to sustain English. Note independent switches to Hindi or Hinglish. Do not penalise accent or minor grammar errors. Recruiter review required; no automatic rejection.' },
         recording_paths: paths, status: 'SUBMITTED', evaluation_status: 'PENDING'
       });
       if (insertError) throw insertError;
@@ -778,7 +778,7 @@ export default function InterviewPage() {
               {!cameraReady ? (
                 <div style={{ maxWidth: 700, margin: '0 auto' }}>
                   <h2>Before you begin</h2>
-                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>You may answer in English, Hindi or Hinglish—whichever you are most comfortable with. Your response language will be detected as an indicator for recruiter review. A short English response near the end helps recruiters understand your English communication level.</p>
+                  <p style={{ color: '#a9bdca', fontSize: 13, lineHeight: 1.5 }}>Please answer all interview questions in English. Your English fluency, vocabulary, clarity and consistency will be assessed. The interview also records whether you independently switch to Hindi or Hinglish while answering. Please do not use translation tools or read prepared answers.</p>
                   <p style={{ color: '#a9bdca', lineHeight: 1.7 }}>Please allow camera and microphone access. You will record a short video answer for each question. You may review and re-record an answer before submitting.</p>
                   <ul style={{ color: '#a9bdca', lineHeight: 1.8 }}>
                     <li>Maximum interview time: 15 minutes.</li>
