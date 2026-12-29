@@ -76,8 +76,7 @@ export default function CandidateMatches() {
       if (!db) { setError('Supabase connection is not configured.'); setLoading(false); return; }
       try {
         const { data: { user }, error: authError } = await db.auth.getUser();
-        if (authError) throw authError;
-        if (!user) throw new Error('Please sign in to view eligible companies.');
+        if (authError || !user) throw new Error('Your candidate sign-in session is not available on this preview. Please sign in again to view matching vacancies.');
         const [
           { data: candidate, error: candidateError },
           { data: jobs, error: jobsError },
@@ -120,7 +119,7 @@ export default function CandidateMatches() {
         }
         if (live) setCompanies(eligible);
       } catch (e) {
-        if (live) setError(e.message || 'Unable to load eligible companies.');
+        if (live) setError(e.message || 'Unable to load eligible vacancies.');
       } finally {
         if (live) setLoading(false);
       }
@@ -167,7 +166,7 @@ export default function CandidateMatches() {
         <p style={muted}>Review the company, job role and description, then select the vacancies you want to apply for. Only active opportunities matching your profile are shown.</p>
       </header>
       {loading && <section style={panel}>Finding companies that fit your profile…</section>}
-      {error && <section style={{...panel,color:'#ffb5a9'}}>{error}</section>}
+      {error && <section style={{...panel,color:'#ffb5a9'}}><p style={{marginTop:0}}>{error}</p>{/sign in|session/i.test(error) && <a href="/" style={{display:'inline-block',padding:'11px 16px',borderRadius:8,background:'#1b9e91',color:'#fff',textDecoration:'none',fontWeight:700}}>Go to sign in</a>}</section>}
       {!loading && !error && companies.length === 0 && <section style={panel}>
         <h2>No matching companies right now</h2>
         <p style={muted}>We'll show vacancies here when an active opportunity matches your role, expertise, experience and location.</p>
