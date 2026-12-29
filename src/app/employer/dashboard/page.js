@@ -28,7 +28,7 @@ export default function EmployerDashboard() {
         if (!db) throw Error('Supabase connection is not configured.');
         const { data: { user }, error: authError } = await db.auth.getUser();
         if (authError) throw authError;
-        if (!user) throw Error('Please sign in again using the Employer portal.');
+        if (!user) throw Error('Please sign in again using the Hiring Manager portal.');
 
         const { data: profile, error: profileError } = await db.from('profiles')
           .select('role,status,full_name').eq('id', user.id).single();
@@ -157,7 +157,7 @@ export default function EmployerDashboard() {
       <div style={{ maxWidth: 1050, margin: '0 auto' }}>
         <a href="/" style={{ color: '#55d6c2' }}>← Back to JobConnect</a>
         <header style={{ margin: '28px 0' }}>
-          <p style={{ color: '#55d6c2', letterSpacing: 2 }}>EMPLOYER WORKSPACE</p>
+          <p style={{ color: '#55d6c2', letterSpacing: 2 }}>HIRING MANAGER WORKSPACE</p>
           <h1>Welcome, {company}</h1>
           <p style={{ color: '#a9bdca' }}>Create vacancies, manage hiring and review candidate applications.</p>
           {contactName && <p style={{ color: '#829baa', fontSize: 14 }}>Signed in as: {contactName}</p>}
@@ -179,13 +179,13 @@ export default function EmployerDashboard() {
             <section style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
               <div><h2 style={{ marginTop: 0 }}>Your vacancies</h2><p style={{ color: '#a9bdca', marginBottom: 0 }}>You have {jobs.length} visible job posting{jobs.length === 1 ? '' : 's'}.</p></div>
               <a href="/employer/applications" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>View applications</a>
-              {workspaceRole === 'EMPLOYER' && <a href="/employer/team" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>Manage team</a>}
+              {workspaceRole === 'EMPLOYER' && <a href="/employer/team" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>Manage recruitment team</a>}
               {canManageVacancies && <a href="/employer/jobs/new" style={{ padding: '13px 18px', borderRadius: 8, background: '#1b9e91', color: '#fff', fontWeight: 'bold', textDecoration: 'none' }}>+ Create a vacancy</a>}
             </section>
             {workspaceRole === 'EMPLOYER' && <section style={{ ...panel, marginTop: 18 }}>
               <h2 style={{ marginTop: 0 }}>Recruiter vacancy assignments</h2>
               <p style={{ color: '#a9bdca' }}>View which recruitment staff member is responsible for each assigned vacancy.</p>
-              {!recruiterAssignments.length ? <p style={{ color: '#a9bdca' }}>No vacancies have been assigned to recruitment staff yet. Open Manage team to assign vacancies.</p> :
+              {!recruiterAssignments.length ? <p style={{ color: '#a9bdca' }}>No vacancies have been assigned to recruitment staff yet. Open Manage recruitment team to assign vacancies.</p> :
                 <div style={{ display: 'grid', gap: 10 }}>
                   {recruiterAssignments.map(row => <article key={row.id} style={{ background: '#071b2a', border: '1px solid #29475b', borderRadius: 10, padding: 14 }}>
                     <strong>{row.vacancyTitle}</strong>
@@ -199,7 +199,7 @@ export default function EmployerDashboard() {
                 </div>}
             </section>}
             <div style={{ marginTop: 18, display: 'grid', gap: 12 }}>
-              {jobs.length === 0 ? <section style={panel}><h3>No assigned vacancies yet</h3><p style={{ color: '#a9bdca' }}>{teamRole === 'RECRUITER' ? 'Your Employer Admin has not assigned a vacancy to you yet.' : 'Create your first vacancy. Once published, it can appear in relevant candidate job matches.'}</p></section> :
+              {jobs.length === 0 ? <section style={panel}><h3>No assigned vacancies yet</h3><p style={{ color: '#a9bdca' }}>{teamRole === 'RECRUITER' ? 'Your Hiring Manager has not assigned a vacancy to you yet.' : 'Create your first vacancy. Once published, it can appear in relevant candidate job matches.'}</p></section> :
                 jobs.map(job => <article key={job.id} style={panel}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                     <div><h3 style={{ margin: '0 0 8px' }}>{job.title}</h3><p style={{ color: '#a9bdca', margin: 0 }}>{job.location}</p><p style={{ color: '#55d6c2', margin: '8px 0 0', fontWeight: 'bold' }}>Positions required: {job.number_of_positions ?? 1}</p></div>
