@@ -251,6 +251,56 @@ USING (
   )
 );
 
+
+-- ---------------------------------------------------------------------------
+-- 7. Column-level write limits.
+-- RLS controls rows, not which columns can be changed. Prevent employer users
+-- from changing application ownership/job linkage or transferring job ownership.
+-- Employers/team members may update application status only.
+-- HR_MANAGER/Employer Admin may edit vacancy fields but not id/employer_id/timestamps.
+-- ---------------------------------------------------------------------------
+REVOKE UPDATE ON public.applications FROM anon, authenticated;
+GRANT UPDATE (status) ON public.applications TO authenticated;
+
+REVOKE UPDATE ON public.jobs FROM anon, authenticated;
+GRANT UPDATE (
+  title,
+  expertise,
+  location,
+  employment_type,
+  min_experience_years,
+  max_experience_years,
+  salary_min,
+  salary_max,
+  description,
+  required_skills,
+  status,
+  number_of_positions,
+  process_category,
+  required_languages,
+  preferred_readiness
+) ON public.jobs TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 8. Employer Admin can view profile rows for their own team members.
+-- This is separate from applicant-profile visibility and does not expose
+-- unrelated profiles. Team members can still view their own profile.
+-- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Employer admins can view own team profiles"
+  ON public.profiles;
+
+CREATE POLICY "Employer admins can view own team profiles"
+ON public.profiles
+FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1
+    FROM public.employer_team_memberships m
+    WHERE m.user_id = profiles.id
+      AND public.is_active_employer_admin(m.employer_id)
+  )
+);
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
