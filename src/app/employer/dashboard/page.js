@@ -90,7 +90,9 @@ export default function EmployerDashboard() {
             ...row,
             recruiterName: memberMap[row.user_id]?.full_name || 'Recruitment Staff',
             recruiterEmail: memberMap[row.user_id]?.email || '',
-            vacancyTitle: jobMap[row.job_id]?.title || 'Vacancy'
+            vacancyTitle: jobMap[row.job_id]?.title || 'Vacancy',
+            positionsCount: jobMap[row.job_id]?.number_of_positions ?? 1,
+            vacancyStatus: jobMap[row.job_id]?.status || 'UNKNOWN'
           }));
         }
 
@@ -188,7 +190,11 @@ export default function EmployerDashboard() {
                   {recruiterAssignments.map(row => <article key={row.id} style={{ background: '#071b2a', border: '1px solid #29475b', borderRadius: 10, padding: 14 }}>
                     <strong>{row.vacancyTitle}</strong>
                     <p style={{ color: '#a9bdca', margin: '6px 0 0' }}>Assigned to: {row.recruiterName}{row.recruiterEmail ? ' · ' + row.recruiterEmail : ''}</p>
-                    <small style={{ color: '#829baa' }}>Assigned {new Date(row.created_at).toLocaleDateString('en-IN')}</small>
+                    <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 10, color: '#a9bdca', fontSize: 14 }}>
+                      <span>Positions: <strong style={{ color: '#eef6fa' }}>{row.positionsCount}</strong></span>
+                      <span>Assigned on: <strong style={{ color: '#eef6fa' }}>{new Date(row.created_at).toLocaleDateString('en-IN')}</strong></span>
+                      <span>Vacancy status: <strong style={{ color: row.vacancyStatus === 'ACTIVE' ? '#55d6c2' : '#f3c878' }}>{row.vacancyStatus}</strong></span>
+                    </div>
                   </article>)}
                 </div>}
             </section>}
