@@ -20,6 +20,9 @@ export default function EmployerTeamPage() {
   const [jobs, setJobs] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [selectedJobs, setSelectedJobs] = useState({});
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteName, setInviteName] = useState('');
+  const [inviteRole, setInviteRole] = useState('RECRUITER');
 
   async function loadTeam() {
     if (!db) throw Error('Supabase connection is not configured.');
@@ -69,6 +72,27 @@ export default function EmployerTeamPage() {
     return () => { live = false; };
   }, []);
 
+  async function sendInvitation(event) {
+    event.preventDefault();
+    setBusy('invite'); setError(''); setMessage('');
+    try {
+      const { data: { session }, error: sessionError } = await db.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!session?.access_token) throw Error('Please sign in again.');
+      const response = await fetch('/api/employer/team/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ email: inviteEmail, fullName: inviteName, teamRole: inviteRole })
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || 'Invitation could not be sent.');
+      setMessage(result.message || 'Invitation sent.');
+      setInviteEmail(''); setInviteName(''); setInviteRole('RECRUITER');
+      await loadTeam();
+    } catch (e) { setError(e.message || 'Could not send invitation.'); }
+    finally { setBusy(''); }
+  }
+
   async function reviewMember(member, status) {
     setBusy(member.id); setError(''); setMessage('');
     try {
@@ -113,6 +137,25 @@ export default function EmployerTeamPage() {
         {error && <p role="alert" style={{ ...panel, color: '#ffb5a9' }}>{error}</p>}
         {message && <p role="status" style={{ color: '#55d6c2' }}>{message}</p>}
         {loading ? <section style={panel}>Loading team…</section> : !error || members.length ? <>
+          <section style={{ ...panel, marginBottom: 18 }}>
+            <h2 style={{ marginTop: 0 }}>Invite a team member</h2>
+            <p style={{ color: '#a9bdca' }}>Send an invitation to an HR Manager or Recruiter. Invitation acceptance does not grant access; you must approve the resulting pending request.</p>
+            <form onSubmit={sendInvitation} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12, alignItems: 'end' }}>
+              <label style={{ display: 'grid', gap: 7, color: '#a9bdca', fontSize: 13 }}>Full name
+                <input required maxLength={120} value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Team member name" style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }} />
+              </label>
+              <label style={{ display: 'grid', gap: 7, color: '#a9bdca', fontSize: 13 }}>Email address
+                <input required type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="name@company.com" style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }} />
+              </label>
+              <label style={{ display: 'grid', gap: 7, color: '#a9bdca', fontSize: 13 }}>Team role
+                <select value={inviteRole} onChange={e => setInviteRole(e.target.value)} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }}>
+                  <option value="RECRUITER">Recruiter</option>
+                  <option value="HR_MANAGER">HR Manager</option>
+                </select>
+              </label>
+              <button type="submit" disabled={busy === 'invite'} style={button}>{busy === 'invite' ? 'Sending…' : 'Send invitation'}</button>
+            </form>
+          </section>
           <section style={{ ...panel, marginBottom: 18 }}>
             <h2 style={{ marginTop: 0 }}>Team access requests and members</h2>
             {!members.length ? <p style={{ color: '#a9bdca' }}>No team members or access requests yet.</p> :
