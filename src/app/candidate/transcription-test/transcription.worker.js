@@ -1,4 +1,4 @@
-'import { pipeline, env } from '@huggingface/transformers';
+import { pipeline, env } from '@huggingface/transformers';
 
 let transcriberPromise;
 env.allowLocalModels = false;
