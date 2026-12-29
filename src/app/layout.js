@@ -1,6 +1,8 @@
 import './globals.css';
 import PwaRegister from './pwa-register';
 
+export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+
 export const metadata = {
   title: 'JobConnect AI | Recruitment & Staffing',
   description:
