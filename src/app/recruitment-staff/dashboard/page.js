@@ -20,6 +20,7 @@ export default function RecruitmentStaffDashboard() {
   const [staffName, setStaffName] = useState('Recruitment Staff');
   const [employerName, setEmployerName] = useState('');
   const [teamRole, setTeamRole] = useState('');
+  const [assignedVacancies, setAssignedVacancies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -58,10 +59,24 @@ export default function RecruitmentStaffDashboard() {
           if (membershipError) throw membershipError;
           if (!memberships || memberships.length !== 1) throw new Error('Your employer has not approved your access, or your workspace assignment needs review.');
           assignedRole = memberships[0].team_role;
+          const employerId = memberships[0].employer_id;
           const { data: employerProfile, error: employerError } = await db.from('profiles')
-            .select('full_name').eq('id', memberships[0].employer_id).maybeSingle();
+            .select('full_name').eq('id', employerId).maybeSingle();
           if (employerError) throw employerError;
           organisation = employerProfile?.full_name || 'Your employer';
+          if (assignedRole === 'RECRUITER') {
+            const { data: assignmentRows, error: assignmentError } = await db.from('employer_team_job_assignments')
+              .select('job_id,created_at').eq('employer_id', employerId).eq('user_id', user.id).order('created_at', { ascending: false });
+            if (assignmentError) throw assignmentError;
+            const jobIds = (assignmentRows || []).map(row => row.job_id);
+            if (jobIds.length) {
+              const { data: jobRows, error: jobsError } = await db.from('jobs')
+                .select('id,title,location,status,number_of_positions').in('id', jobIds);
+              if (jobsError) throw jobsError;
+              const byId = new Map((jobRows || []).map(job => [job.id, job]));
+              if (live) setAssignedVacancies((assignmentRows || []).map(row => ({ ...byId.get(row.job_id), assignedAt: row.created_at })).filter(job => job.id));
+            } else if (live) setAssignedVacancies([]);
+          }
         }
         if (live) {
           setStaffName(profile.full_name || user.email || 'Recruitment Staff');
@@ -111,8 +126,15 @@ export default function RecruitmentStaffDashboard() {
               </p>
             </section>
 
+            {teamRole === 'RECRUITER' && <a href="/recruitment-staff/vacancies" style={{ ...panel, display: 'block', marginTop: 18, borderColor: '#287d75', background: '#0d302f', color: 'inherit', textDecoration: 'none' }}>
+              <p style={{ color: '#65dfbd', fontWeight: 800, letterSpacing: 1, margin: '0 0 8px' }}>NEW VACANCY ASSIGNMENT ALERT</p>
+              <h2 style={{ margin: '0 0 8px' }}>{assignedVacancies.length ? `${assignedVacancies.length} vacancy assignment(s) allocated to you` : 'No new vacancy assignments'}</h2>
+              <p style={{ color: '#c2d5dc', margin: 0 }}>{assignedVacancies.length ? assignedVacancies.map(job => `${job.location || 'Location not specified'} – ${job.title}`).join(' · ') : 'When your Hiring Manager assigns a vacancy, it will appear here first.'}</p>
+              <strong style={{ display: 'block', color: '#65dfbd', marginTop: 12 }}>Open my assigned vacancies →</strong>
+            </a>}
             <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14, marginTop: 18 }}>
               {[
+                ...(teamRole === 'RECRUITER' ? [['My assigned vacancies', 'Your assigned hiring requirements and their current application progress.', '/recruitment-staff/vacancies', 'Open assigned vacancies']] : []),
                 ['Candidate coordination', 'Review assigned applicants, open candidate dossiers, shortlist or reject with reasons, and track follow-ups.', '/employer/applications', 'Open candidate coordination'],
                 ['Interview coordination', 'Schedule interviews for shortlisted candidates, review invitations and record attendance and outcomes.', '/interview-room', 'Open interview coordination'],
                 ['Vacancy tracking', 'View vacancies assigned to you, their status and candidate application progress.', '/recruitment-staff/vacancies', 'Open vacancy tracking'],
