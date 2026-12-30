@@ -833,7 +833,12 @@ export default function InterviewPage() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 16 }}>
                     <div style={{ background: '#071522', borderRadius: 12, padding: 12 }}>
                       <p style={{ color: '#a9bdca', fontSize: 12, fontWeight: 700 }}>YOUR CAMERA</p>
-                      <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', minHeight: 210, maxHeight: 300, objectFit: 'cover', background: '#000', borderRadius: 10 }} />
+                      <div style={{ position: 'relative', width: '100%', minHeight: 230, borderRadius: 10, overflow: 'hidden', background: '#000' }}>
+                        <video ref={videoRef} autoPlay muted playsInline style={{ display: 'block', width: '100%', height: '100%', minHeight: 230, maxHeight: 360, objectFit: 'cover', background: '#000', borderRadius: 10 }} />
+                        {confirmationPending && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: 14, background: 'linear-gradient(transparent 48%, rgba(0,0,0,.68))', zIndex: 3 }}>
+                          <button onClick={confirmInterviewReady} style={{ ...button, width: '100%', minHeight: 54, background: '#1b9e91', color: 'white', fontWeight: 800, boxShadow: '0 6px 24px rgba(0,0,0,.35)' }}>I am ready — start interview</button>
+                        </div>}
+                      </div>
                       <p style={{ color: cameraReady ? '#55d6c2' : '#a9bdca', fontSize: 13 }}>{cameraReady ? 'Camera and microphone ready' : 'Camera not connected'}</p>
                     </div>
                     <div style={{ ...panel, background: '#0b2030', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
@@ -845,7 +850,6 @@ export default function InterviewPage() {
                       </div>
                       <strong style={{ marginTop: 14 }}>Your JobConnect Interviewer</strong>
                       <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>Your interviewer will welcome you, ask role-based questions and guide you through the interview. Your answers record automatically; a short pause moves to the next question.</p>
-                      {confirmationPending && <button onClick={confirmInterviewReady} style={{ ...button, background: '#1b9e91', color: 'white', marginTop: 18, width: '100%', minHeight: 52, fontWeight: 700 }}>I am ready — start interview</button>}
                     </div>
                   </div>
                   {error && <p role="alert" style={{ color: '#ffb5a9', background: '#43252a', padding: 12, borderRadius: 8, marginTop: 16 }}>{error}</p>}
