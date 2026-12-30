@@ -100,7 +100,7 @@ export default function CandidateMatches() {
           db.from('candidates').select('preferred_role,expertise,experience,city,preferred_location').eq('user_id', user.id).maybeSingle(),
           db.from('jobs').select('id,employer_id,title,description,expertise,location,employment_type,min_experience_years,max_experience_years,required_languages,required_skills,salary_min,salary_max,created_at').eq('status', 'ACTIVE').order('created_at', { ascending: false }),
           db.from('candidate_languages').select('language,spoken_proficiency,written_proficiency').eq('candidate_id', user.id),
-          db.rpc('get_active_employer_company_names'),
+          db.rpc('get_active_employer_company_options'),
           db.from('applications').select('job_id,status').eq('candidate_id', user.id)
         ]);
         if (candidateError) throw candidateError;
