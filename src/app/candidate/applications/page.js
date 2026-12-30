@@ -28,7 +28,18 @@ export default function CandidateApplicationsPage() {
           .eq('candidate_id', user.id)
           .order('created_at', { ascending: false });
         if (queryError) throw queryError;
-        if (live) setItems(data || []);
+        const applicationIds = (data || []).map(item => item.id);
+        let history = [];
+        if (applicationIds.length) {
+          const { data: rows, error: historyError } = await db.from('application_status_history')
+            .select('id,application_id,old_status,new_status,reason,notes,changed_at')
+            .in('application_id', applicationIds).order('changed_at', { ascending: false });
+          if (historyError) throw historyError;
+          history = rows || [];
+        }
+        const byApplication = {};
+        for (const row of history) (byApplication[row.application_id] ||= []).push(row);
+        if (live) setItems((data || []).map(item => ({ ...item, history: byApplication[item.id] || [] })));
       } catch (e) {
         if (live) setError(e.message || 'Unable to load your applications.');
       } finally {
