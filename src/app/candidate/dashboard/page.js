@@ -36,8 +36,9 @@ export default function CandidateDashboard() {
         <h2>{tab}</h2>
         {tab==='Overview' && <>
           <p style={{color:'#a9bdca'}}>Your recruitment journey starts here.</p>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:16,marginTop:25}}>
-            {cards.map(([title,status,description]) => <article key={title} style={{background:'#071b2a',padding:20,borderRadius:12,border:'1px solid #29475b'}}><h3>{title}</h3><strong style={{color:'#55d6c2'}}>{status}</strong><p style={{color:'#a9bdca',lineHeight:1.6}}>{description}</p></article>)}
+          <p className="jc-swipe-hint">Swipe to see more <span aria-hidden="true">→</span></p>
+          <div className="jc-mobile-card-rail" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:16,marginTop:12}}>
+            {cards.map(([title,status,description]) => <article className="jc-mobile-swipe-card" key={title} style={{background:'#071b2a',padding:20,borderRadius:12,border:'1px solid #29475b'}}><h3>{title}</h3><strong style={{color:'#55d6c2'}}>{status}</strong><p style={{color:'#a9bdca',lineHeight:1.6}}>{description}</p></article>)}
           </div>
         </>}
         {tab!=='Overview' && <div>
