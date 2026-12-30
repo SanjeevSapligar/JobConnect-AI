@@ -105,6 +105,9 @@ export default function EmployerTeamPage() {
   const recruiters = members.filter(member => member.team_role === 'RECRUITER' && member.status === 'APPROVED' && member.profile.status === 'ACTIVE');
   const visibleMembers = members.filter(member => !recruiterFilter || (member.profile.full_name || '').toLowerCase().includes(recruiterFilter.toLowerCase()) || (member.profile.email || '').toLowerCase().includes(recruiterFilter.toLowerCase()));
   const jobTitle = id => jobs.find(job => job.id === id)?.title || 'Vacancy';
+  const assignedJobIds = new Set(assignments.map(row => row.job_id));
+  const assignedVacancyCount = jobs.filter(job => assignedJobIds.has(job.id)).length;
+  const unassignedVacancyCount = jobs.length - assignedVacancyCount;
   return (
     <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', fontFamily: 'Arial,sans-serif', padding: '32px 20px' }}>
       <div style={{ maxWidth: 1050, margin: '0 auto' }}>
@@ -148,8 +151,13 @@ export default function EmployerTeamPage() {
           </section>
           <section style={panel}>
             <h2 style={{ marginTop: 0 }}>Vacancy assignment</h2>
-            <p style={{ color: '#a9bdca' }}>Select each vacancy and choose the recruiter responsible for it. You can assign different vacancies to different recruiters in one action.</p>
-            {!jobs.length ? <p style={{ color: '#a9bdca' }}>Create a vacancy before assigning work to recruiters.</p> : !recruiters.length ? <p style={{ color: '#a9bdca' }}>No approved active recruiters are available yet. Recruiters must register and be approved first.</p> : <>
+            <p style={{ color: '#a9bdca' }}>Assignment overview: each vacancy is clearly marked as assigned with the recruiter’s name, or unassigned until you allocate it.</p>
+            {!jobs.length ? <p style={{ color: '#a9bdca' }}>Create a vacancy before assigning work to recruiters.</p> : <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 12, margin: '14px 0 18px' }}>
+                <div style={{ padding: 14, borderRadius: 9, border: '1px solid #245b52', background: '#0d302f' }}><strong style={{ display: 'block', fontSize: 24, color: '#65dfbd' }}>{assignedVacancyCount}</strong><span>Assigned vacancies</span></div>
+                <div style={{ padding: 14, borderRadius: 9, border: '1px solid #496174', background: '#0b1e2c' }}><strong style={{ display: 'block', fontSize: 24 }}>{unassignedVacancyCount}</strong><span>Unassigned vacancies</span></div>
+              </div>
+              {!recruiters.length && <p style={{ color: '#a9bdca' }}>No approved active recruiters are available. Vacancies remain unassigned until a recruiter is approved.</p>}
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, padding: '0 10px 8px', color: '#91a9b8', fontSize: 13 }}>
                 <strong>Vacancy / positions</strong><strong>Assign to recruiter</strong>
               </div>
@@ -161,7 +169,7 @@ export default function EmployerTeamPage() {
                   return <div key={job.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 9, background: '#0b1e2c' }}>
                     <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, color: '#eef6fa' }}>
                       <input type="checkbox" checked={selected} onChange={event => setSelectedJobIds(ids => event.target.checked ? [...ids, job.id] : ids.filter(id => id !== job.id))} />
-                      <span><strong>{job.location || 'Location not specified'} – {job.title}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}{currentNames.length ? ` · Currently assigned: ${currentNames.join(', ')}` : ' · Not assigned'}</small>
+                      <span><strong>{job.location || 'Location not specified'} – {job.title}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}{currentNames.length ? ` · ASSIGNED TO: ${currentNames.join(', ')}` : ' · STATUS: UNASSIGNED'}</small>
                       <details style={{ marginTop: 10, color: '#a9bdca' }}>
                         <summary style={{ cursor: 'pointer', color: '#55d6c2' }}>View job details – JD, expertise & requirements</summary>
                         <div style={{ marginTop: 10, padding: 12, background: '#071522', borderRadius: 8, display: 'grid', gap: 7, lineHeight: 1.5 }}>
@@ -170,7 +178,7 @@ export default function EmployerTeamPage() {
                           <div><strong>Experience:</strong> {job.min_experience_years ?? 0}–{job.max_experience_years ?? 'Not specified'} years</div>
                           <div><strong>Salary range:</strong> {job.salary_min == null && job.salary_max == null ? 'Not specified' : `₹${job.salary_min ?? '—'} – ₹${job.salary_max ?? '—'} per annum`}</div>
                           <div><strong>Process:</strong> {job.process_category || 'Not specified'} · <strong>Readiness:</strong> {job.preferred_readiness || 'Not specified'}</div>
-                          <div><strong>Required languages:</strong> {Array.isArray(job.required_languages) && job.required_languages.length ? job.required_languages.map(language => `${language.language} (spoken: ${language.spoken}, written: ${language.written})`).join('; ') : 'Not specified'}</div>
+                          <div><strong>Required languages:</strong> {Array.isArray(job.required_languages) && job.required_languages.length ? job.required_languages.map(language => `${language.language} (count: ${language.count ?? 1})`).join('; ') : 'Not specified'}</div>
                           <div><strong>Skills:</strong> {Array.isArray(job.required_skills) && job.required_skills.length ? job.required_skills.join(', ') : 'Not specified'}</div>
                           <div><strong>Job description:</strong><p style={{ whiteSpace: 'pre-wrap', margin: '4px 0' }}>{job.description || 'No job description added.'}</p></div>
                         </div>
