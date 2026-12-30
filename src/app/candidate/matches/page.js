@@ -16,12 +16,25 @@ function experienceRange(value) {
   if (!nums.length) return null;
   return { min: nums[0], max: nums.length > 1 ? nums[1] : nums[0] };
 }
+function normalizeLocation(value) {
+  return String(value || '').trim().toLowerCase()
+    .replace(/,\s*(maharashtra|india)$/i, '')
+    .replace(/\s+/g, ' ');
+}
 function locationFits(candidate, job) {
-  const preferred = String(candidate.preferred_location || candidate.city || '').trim().toLowerCase();
-  const location = String(job.location || '').trim().toLowerCase();
+  const preferred = normalizeLocation(candidate.preferred_location || candidate.city);
+  const location = normalizeLocation(job.location);
   if (!preferred) return true;
-  return !!location && (preferred.includes(location) || location.includes(preferred) ||
-    /remote|work from home|anywhere/i.test(location));
+  if (!location) return false;
+  if (/remote|work from home|anywhere/i.test(location)) return true;
+  if (preferred.includes(location) || location.includes(preferred)) return true;
+
+  // Airoli is a locality within Navi Mumbai; treat either selection as a match.
+  const naviMumbaiAreas = ['airoli', 'vashi', 'nerul', 'belapur', 'kopar khairane',
+    'ghansoli', 'sanpada', 'juinagar', 'turbhe', 'seawoods'];
+  const isNaviMumbai = value => value.includes('navi mumbai') ||
+    naviMumbaiAreas.some(area => value === area || value.startsWith(area + ' ') || value.startsWith(area + ','));
+  return isNaviMumbai(preferred) && isNaviMumbai(location);
 }
 function languagesFit() {
   // Candidate-declared language levels are informational only.
