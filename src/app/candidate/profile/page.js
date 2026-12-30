@@ -277,13 +277,13 @@ export default function CandidateProfile() {
                 <div className="candidate-expertise-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:10}}>
                   {['Sales & Lead Generation','Collections','Customer Care','Technical Support','Back Office / Non-Voice','Training','Quality','Operations','Recruitment'].map(item => {
                     const selected = form.expertise.split(',').map(value => value.trim()).filter(Boolean);
-                    return <label key={item} style={{display:'flex',alignItems:'center',gap:10,background:'#102536',border:'1px solid #345064',borderRadius:9,padding:'12px 14px',minHeight:48,boxSizing:'border-box'}}>
+                    return <label key={item} className="candidate-expertise-option" style={{display:'flex',alignItems:'center',justifyContent:'flex-start',textAlign:'left',gap:12,background:'#102536',border:'1px solid #345064',borderRadius:9,padding:'12px 14px',minHeight:48,boxSizing:'border-box',width:'100%'}}>
                       <input type="checkbox" checked={selected.includes(item)} onChange={e => setForm(current => {
                         const values = current.expertise.split(',').map(value => value.trim()).filter(Boolean);
                         const next = e.target.checked ? [...values,item] : values.filter(value => value !== item);
                         return {...current,expertise:next.join(', ')};
-                      })} />
-                      <span>{item}</span>
+                      })} style={{display:'block',width:20,minWidth:20,height:20,margin:0,padding:0,flex:'0 0 20px'}} />
+                      <span style={{flex:'1 1 auto',textAlign:'left',minWidth:0}}>{item}</span>
                     </label>;
                   })}
                 </div>
