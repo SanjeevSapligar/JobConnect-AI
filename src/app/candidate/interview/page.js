@@ -829,12 +829,14 @@ export default function InterviewPage() {
                   </div>
                   <div style={{ height: 8, background: '#071522', borderRadius: 10, overflow: 'hidden', margin: '16px 0 22px' }}><div style={{ width: ((questionIndex + 1) / questions.length * 100) + '%', height: '100%', background: '#55d6c2' }} /></div>
                   {questionPromptVisible && <h2 style={{ fontSize: 23, lineHeight: 1.5 }}>{questions[questionIndex]}</h2>}
-                  <button onClick={startHandsFreeInterview} disabled={!cameraReady || started || remaining === 0} style={{ ...button, background: '#1b9e91', color: 'white', margin: '4px 0 18px' }}>🎙 Start hands-free interview</button>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 16 }}>
                     <div style={{ background: '#071522', borderRadius: 12, padding: 12 }}>
                       <p style={{ color: '#a9bdca', fontSize: 12, fontWeight: 700 }}>YOUR CAMERA</p>
                       <div style={{ position: 'relative', width: '100%', minHeight: 230, borderRadius: 10, overflow: 'hidden', background: '#000' }}>
                         <video ref={videoRef} autoPlay muted playsInline style={{ display: 'block', width: '100%', height: '100%', minHeight: 230, maxHeight: 360, objectFit: 'cover', background: '#000', borderRadius: 10 }} />
+                        {!started && !confirmationPending && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: 14, background: 'linear-gradient(transparent 48%, rgba(0,0,0,.68))', zIndex: 3 }}>
+                          <button onClick={startHandsFreeInterview} disabled={!cameraReady || remaining === 0} style={{ ...button, width: '100%', minHeight: 54, background: '#1b9e91', color: 'white', fontWeight: 800, boxShadow: '0 6px 24px rgba(0,0,0,.35)', opacity: cameraReady && remaining > 0 ? 1 : .5 }}>🎙 Start hands-free interview</button>
+                        </div>}
                         {confirmationPending && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: 14, background: 'linear-gradient(transparent 48%, rgba(0,0,0,.68))', zIndex: 3 }}>
                           <button onClick={confirmInterviewReady} style={{ ...button, width: '100%', minHeight: 54, background: '#1b9e91', color: 'white', fontWeight: 800, boxShadow: '0 6px 24px rgba(0,0,0,.35)' }}>I am ready — start interview</button>
                         </div>}
