@@ -47,7 +47,7 @@ export default function InterviewRoom() {
     setIdentity({ name: profile.full_name || user.email || 'User', role: profile.role, userId: user.id, employerId, teamRole });
 
     const { data: scheduled, error: scheduledError } = await db.from('scheduled_interviews')
-      .select('id,job_id,starts_at,duration_minutes,timezone,meeting_url,status,candidate_response,candidate_response_note,created_at')
+      .select('id,application_id,job_id,starts_at,duration_minutes,timezone,meeting_url,status,candidate_response,candidate_response_note,created_at,round_number,interview_type,attendance_status,outcome,feedback,outcome_reason,feedback_due_at')
       .order('starts_at', { ascending: true });
     if (scheduledError) throw scheduledError;
     setInterviews(scheduled || []);
@@ -131,6 +131,38 @@ export default function InterviewRoom() {
     finally { setBusy(''); }
   }
 
+  async function submitInterviewFeedback(item) {
+    const attendance = window.prompt('Attendance: ATTENDED, CANDIDATE_NO_SHOW, INTERVIEWER_NO_SHOW, or CANCELLED', item.attendance_status || 'ATTENDED');
+    if (!attendance) return;
+    const allowedAttendance = ['ATTENDED','CANDIDATE_NO_SHOW','INTERVIEWER_NO_SHOW','CANCELLED'];
+    if (!allowedAttendance.includes(attendance.trim().toUpperCase())) { setError('Please enter one of the listed attendance values.'); return; }
+    const outcome = window.prompt('Outcome: PASSED, REJECTED, ON_HOLD, NEXT_ROUND, or SELECTED', item.outcome === 'PENDING' ? 'PASSED' : item.outcome);
+    if (!outcome) return;
+    const allowedOutcomes = ['PASSED','REJECTED','ON_HOLD','NEXT_ROUND','SELECTED'];
+    if (!allowedOutcomes.includes(outcome.trim().toUpperCase())) { setError('Please enter one of the listed outcome values.'); return; }
+    const feedback = window.prompt('Enter interview feedback (required):', item.feedback || '');
+    if (feedback === null) return;
+    if (!feedback.trim()) { setError('Interview feedback is required to close the round.'); return; }
+    const reason = ['REJECTED','ON_HOLD'].includes(outcome.trim().toUpperCase()) ? window.prompt('Enter the reason (required):', item.outcome_reason || '') : (window.prompt('Optional outcome note:', item.outcome_reason || '') || '');
+    if (reason === null) return;
+    if (['REJECTED','ON_HOLD'].includes(outcome.trim().toUpperCase()) && !reason.trim()) { setError('A reason is required for rejection or hold.'); return; }
+    setBusy(item.id); setError(''); setMessage('');
+    try {
+      const { error: saveError } = await db.from('scheduled_interviews').update({
+        attendance_status: attendance.trim().toUpperCase(),
+        outcome: outcome.trim().toUpperCase(),
+        feedback: feedback.trim(),
+        outcome_reason: reason.trim() || null,
+        feedback_submitted_by: identity.userId,
+        feedback_submitted_at: new Date().toISOString()
+      }).eq('id', item.id);
+      if (saveError) throw saveError;
+      setMessage('Interview attendance and feedback saved.');
+      await loadRoom();
+    } catch (e) { setError(e.message || 'Unable to save interview feedback.'); }
+    finally { setBusy(''); }
+  }
+
   async function signOut() { await db?.auth.signOut(); router.replace('/'); }
   const staff = ['EMPLOYER_TEAM','RECRUITMENT_STAFF'].includes(identity.role);
 
@@ -181,8 +213,12 @@ export default function InterviewRoom() {
                   <h2 style={{ marginTop: 0 }}>Candidate response tracker</h2>
                   {interviews.length === 0 ? <p style={muted}>Scheduled interviews will appear here.</p> : <div style={{ display: 'grid', gap: 10 }}>{interviews.map(item => <article key={item.id} style={{ borderTop: '1px solid #345064', paddingTop: 12 }}>
                     <strong>{dateLabel(item.starts_at)}</strong>
-                    <p style={muted}>Response: {String(item.candidate_response).replaceAll('_', ' ')} · {item.duration_minutes} minutes</p>
+                    <p style={muted}>Round {item.round_number || 1} · {String(item.interview_type || 'RECRUITER').replaceAll('_', ' ')} · Response: {String(item.candidate_response).replaceAll('_', ' ')} · {item.duration_minutes} minutes</p>
+                    <p style={muted}>Attendance: {String(item.attendance_status || 'NOT_RECORDED').replaceAll('_', ' ')} · Outcome: {String(item.outcome || 'PENDING').replaceAll('_', ' ')}</p>
+                    {item.feedback && <p style={muted}>Feedback: {item.feedback}</p>}
+                    {item.outcome_reason && <p style={muted}>Outcome reason: {item.outcome_reason}</p>}
                     {item.meeting_url && <a href={item.meeting_url} target="_blank" rel="noreferrer" style={{ color: '#55d6c2' }}>Open meeting</a>}
+                    <p><button disabled={busy === item.id} onClick={() => submitInterviewFeedback(item)} style={{ padding: '9px 13px', border: '1px solid #496174', borderRadius: 8, background: 'transparent', color: '#eef6fa', cursor: 'pointer' }}>{item.feedback_submitted_at ? 'Edit attendance / feedback' : 'Record attendance & feedback'}</button></p>
                   </article>)}</div>}
                 </section>
               </>
@@ -192,7 +228,10 @@ export default function InterviewRoom() {
                 {interviews.length === 0 ? <p style={muted}>You do not have any scheduled interviews yet. New invitations will appear here.</p> : <div style={{ display: 'grid', gap: 12 }}>{interviews.map(item => <article key={item.id} style={{ border: '1px solid #345064', borderRadius: 10, padding: 16 }}>
                   <h3 style={{ margin: '0 0 8px' }}>Interview invitation</h3>
                   <p style={muted}>Date and time: {dateLabel(item.starts_at)}</p>
-                  <p style={muted}>Duration: {item.duration_minutes} minutes · Status: {item.candidate_response.replaceAll('_', ' ')}</p>
+                  <p style={muted}>Round {item.round_number || 1} · Duration: {item.duration_minutes} minutes · Invitation: {item.candidate_response.replaceAll('_', ' ')}</p>
+                  <p style={muted}>Attendance: {String(item.attendance_status || 'NOT_RECORDED').replaceAll('_', ' ')} · Outcome: {String(item.outcome || 'PENDING').replaceAll('_', ' ')}</p>
+                  {item.feedback && <p style={muted}>Recruiter feedback: {item.feedback}</p>}
+                  {item.outcome_reason && <p style={muted}>Outcome note: {item.outcome_reason}</p>}
                   {item.meeting_url ? <p><a href={item.meeting_url} target="_blank" rel="noreferrer" style={{ color: '#55d6c2' }}>Open interview meeting</a></p> : <p style={muted}>Meeting link will be shared when Calendar / Meet integration is connected.</p>}
                   {item.candidate_response === 'PENDING' ? <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
                     <button disabled={busy === item.id} onClick={() => respond(item, 'ACCEPTED')} style={{ padding: '10px 15px', border: 0, borderRadius: 8, background: '#1b9e91', color: '#fff', fontWeight: 700 }}>Accept</button>
