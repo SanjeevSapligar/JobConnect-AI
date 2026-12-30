@@ -19,6 +19,7 @@ export default function EmployerApplicationsPage() {
   const [message, setMessage] = useState('');
   const [dossiers, setDossiers] = useState({});
   const [dossierBusy, setDossierBusy] = useState('');
+  const [decisionForms, setDecisionForms] = useState({});
 
   async function loadApplications() {
     if (!db) throw new Error('Supabase connection is not configured.');
@@ -105,12 +106,17 @@ export default function EmployerApplicationsPage() {
   }, [router]);
 
   async function updateStatus(application, status) {
+    const form = decisionForms[application.id] || {};
+    const reason = (form.reason || '').trim();
+    const notes = (form.notes || '').trim();
+    if (status === 'REJECTED' && !reason) { setError('A rejection reason is mandatory. Enter the reason before updating this application.'); return; }
     setBusy(application.id); setError(''); setMessage('');
     try {
       const { error: updateError } = await db.from('applications')
-        .update({ status }).eq('id', application.id);
+        .update({ status, status_reason: reason || null, status_notes: notes || null }).eq('id', application.id);
       if (updateError) throw updateError;
-      setMessage('Application status updated.');
+      setMessage('Application status updated and added to the candidate journey.');
+      setDecisionForms(current => ({ ...current, [application.id]: { reason: '', notes: '' } }));
       await loadApplications();
     } catch (e) { setError(e.message || 'Could not update application status.'); }
     finally { setBusy(''); }
@@ -199,6 +205,12 @@ export default function EmployerApplicationsPage() {
                           <select disabled={busy === item.id} value={item.status} onChange={e => updateStatus(item, e.target.value)} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }}>
                             {statuses.map(status => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
                           </select>
+                        </label>
+                        <label style={{ display: 'grid', gap: 6, color: '#a9bdca', fontSize: 12 }}>Decision reason (mandatory for rejection)
+                          <textarea value={decisionForms[item.id]?.reason || ''} onChange={e => setDecisionForms(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), reason: e.target.value } }))} rows={2} style={{ padding: 9, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }} />
+                        </label>
+                        <label style={{ display: 'grid', gap: 6, color: '#a9bdca', fontSize: 12 }}>Candidate update / next action
+                          <textarea value={decisionForms[item.id]?.notes || ''} onChange={e => setDecisionForms(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), notes: e.target.value } }))} rows={2} style={{ padding: 9, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }} />
                         </label>
                         <button onClick={() => openDossier(item)} disabled={dossierBusy === item.id} style={{ padding: 12, border: 0, borderRadius: 8, background: '#1b9e91', color: 'white', fontWeight: 700, cursor: 'pointer' }}>
                           {dossierBusy === item.id ? 'Loading dossier…' : dossier ? 'Hide candidate dossier' : 'View candidate dossier'}
