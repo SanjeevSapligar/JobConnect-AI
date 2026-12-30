@@ -171,7 +171,7 @@ export default function CandidateMatches() {
         <h2>No matching companies right now</h2>
         <p style={muted}>We'll show vacancies here when an active opportunity matches your role, expertise, experience and location.</p>
       </section>}
-      {!loading && !error && companies.map(job => <article key={job.jobId} style={{...panel,marginBottom:14}}>
+      {!loading && !error && companies.length > 0 && <><p className="jc-swipe-hint">Swipe to explore matching vacancies <span aria-hidden="true">→</span></p><div className="jc-mobile-card-rail jc-job-card-rail">{companies.map(job => <article className="jc-mobile-swipe-card" key={job.jobId} style={{...panel,marginBottom:14}}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:14,flexWrap:'wrap'}}>
           <div style={{flex:1,minWidth:220}}>
             <p style={{color:'#55d6c2',fontWeight:700,margin:'0 0 7px'}}>{job.companyName}</p>
@@ -190,7 +190,7 @@ export default function CandidateMatches() {
           {job.requiredSkills.length > 0 && <p style={muted}><strong>Required skills:</strong> {job.requiredSkills.join(', ')}</p>}
           {(job.salaryMin != null || job.salaryMax != null) && <p style={muted}><strong>Annual CTC:</strong> {job.salaryMin != null ? '₹' + Number(job.salaryMin).toLocaleString('en-IN') : 'Not specified'} – {job.salaryMax != null ? '₹' + Number(job.salaryMax).toLocaleString('en-IN') : 'Not specified'}</p>}
         </details>
-      </article>)}
+      </article>)}</div></>}
       {!loading && !error && companies.length > 0 && <button disabled={!selected.length || applying} onClick={applySelected} style={{padding:'13px 20px',border:0,borderRadius:9,background:selected.length?'#1b9e91':'#345064',color:'#fff',fontWeight:'bold',fontSize:15,cursor:selected.length?'pointer':'not-allowed'}}>
         {applying ? 'Submitting…' : 'Apply to selected vacancies'}
       </button>}
