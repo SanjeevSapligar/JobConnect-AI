@@ -586,6 +586,7 @@ export default function InterviewPage() {
     setConfirmationPending(false);
     let promptDone = false;
     let fatalError = false;
+    let heardAnySpeech = false;
 
     const listenForConfirmation = () => {
       if (!autoModeRef.current || accepted || fatalError) return;
@@ -602,6 +603,7 @@ export default function InterviewPage() {
 
     recognition.onresult = event => {
       if (!promptDone || accepted || readyAcceptedRef.current) return;
+      heardAnySpeech = true;
       // Read the complete current recognition buffer: Chrome may revise an interim
       // result, and Hindi recognition often writes spoken "yes" as "यस".
       const confirmation = Array.from(event.results)
@@ -636,7 +638,15 @@ export default function InterviewPage() {
 
     recognition.onend = () => {
       if (promptDone && !accepted && !fatalError && autoModeRef.current) {
-        window.setTimeout(listenForConfirmation, 600);
+        if (!heardAnySpeech) {
+          setNotice('No response detected. The interviewer will repeat the prompt.');
+          speakText('There is no response from you. Please answer yes when you are ready.', () => {
+            window.setTimeout(listenForConfirmation, 500);
+          });
+        } else {
+          window.setTimeout(listenForConfirmation, 600);
+        }
+        heardAnySpeech = false;
       }
     };
 
@@ -815,9 +825,9 @@ export default function InterviewPage() {
                       </div>
                       <strong style={{ marginTop: 14 }}>Your JobConnect Interviewer</strong>
                       <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>Your interviewer will welcome you, ask role-based questions and guide you through the interview. Your answers record automatically; a short pause moves to the next question.</p>
+                      {confirmationPending && <button onClick={confirmInterviewReady} style={{ ...button, background: '#1b9e91', color: 'white', marginTop: 18, width: '100%', minHeight: 52, fontWeight: 700 }}>I am ready — start interview</button>}
                     </div>
                   </div>
-                  {confirmationPending && <button onClick={confirmInterviewReady} style={{ ...button, background: '#1b9e91', color: 'white', marginTop: 12 }}>I am ready — start interview</button>}
                   {error && <p role="alert" style={{ color: '#ffb5a9', background: '#43252a', padding: 12, borderRadius: 8, marginTop: 16 }}>{error}</p>}
                   {remaining === 0 && <p style={{ color: '#ffcf9d', background: '#3b3022', padding: 12, borderRadius: 8 }}>Your 15-minute time limit has ended. Submit the answers you have recorded.</p>}
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
