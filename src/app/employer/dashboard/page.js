@@ -159,7 +159,7 @@ export default function EmployerDashboard() {
         <header style={{ margin: '28px 0' }}>
           <p style={{ color: '#55d6c2', letterSpacing: 2 }}>HIRING MANAGER WORKSPACE</p>
           <h1>Welcome, {company}</h1>
-          <p style={{ color: '#a9bdca' }}>Create vacancies, manage hiring and review candidate applications.</p>
+          <p style={{ color: '#a9bdca' }}>Manage hiring requirements, assign recruiters and monitor recruitment performance.</p>
           {contactName && <p style={{ color: '#829baa', fontSize: 14 }}>Signed in as: {contactName}</p>}
           {teamRole && <p style={{ color: '#55d6c2', fontSize: 13 }}>Team access: {teamRole.replace('_', ' ')}</p>}
         </header>
@@ -178,7 +178,6 @@ export default function EmployerDashboard() {
             </section>}
             <section style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
               <div><h2 style={{ marginTop: 0 }}>Your vacancies</h2><p style={{ color: '#a9bdca', marginBottom: 0 }}>You have {jobs.length} visible job posting{jobs.length === 1 ? '' : 's'}.</p></div>
-              <a href="/employer/applications" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>View applications</a>
               {workspaceRole === 'EMPLOYER' && <a href="/employer/team" style={{ padding: '13px 18px', borderRadius: 8, background: '#263e50', color: '#eef6fa', fontWeight: 'bold', textDecoration: 'none', border: '1px solid #496174' }}>Manage recruitment team</a>}
               {canManageVacancies && <a href="/employer/jobs/new" style={{ padding: '13px 18px', borderRadius: 8, background: '#1b9e91', color: '#fff', fontWeight: 'bold', textDecoration: 'none' }}>+ Create a vacancy</a>}
             </section>
