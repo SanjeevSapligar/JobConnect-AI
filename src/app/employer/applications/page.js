@@ -20,6 +20,7 @@ export default function EmployerApplicationsPage() {
   const [dossiers, setDossiers] = useState({});
   const [dossierBusy, setDossierBusy] = useState('');
   const [decisionForms, setDecisionForms] = useState({});
+  const [canManageApplications, setCanManageApplications] = useState(false);
 
   async function loadApplications() {
     if (!db) throw new Error('Supabase connection is not configured.');
@@ -48,6 +49,8 @@ export default function EmployerApplicationsPage() {
     } else {
       throw new Error('This account does not have employer workspace access.');
     }
+
+    setCanManageApplications(profile.role === 'EMPLOYER_TEAM' && teamRole === 'RECRUITER');
 
     let jobsQuery = db.from('jobs').select('id,title,salary_min,salary_max').eq('employer_id', employerId);
     if (teamRole === 'RECRUITER') {
@@ -181,6 +184,7 @@ export default function EmployerApplicationsPage() {
           <p style={{ color: '#55d6c2', letterSpacing: 2 }}>EMPLOYER WORKSPACE</p>
           <h1>Candidate applications</h1>
           <p style={{ color: '#a9bdca' }}>Review applicants and open a secure candidate dossier containing their profile, resume and submitted AI interview recording.</p>
+          {!canManageApplications && <p style={{ color: '#55d6c2' }}>Hiring Manager view: recruitment decisions and candidate dossier review are handled by the assigned Recruiter.</p>}
         </header>
         {loading ? <section style={panel}>Loading applications…</section> : error && !items.length ? <section role="alert" style={{ ...panel, color: '#ffb5a9' }}>{error}</section> : (
           <>
@@ -200,6 +204,7 @@ export default function EmployerApplicationsPage() {
                         <small style={{ color: '#829baa' }}>Salary reference: {item.salaryNote}{item.salaryMin != null || item.salaryMax != null ? ' · Vacancy range: ' + (item.salaryMin == null ? 'Not specified' : '₹' + Number(item.salaryMin).toLocaleString('en-IN')) + ' – ' + (item.salaryMax == null ? 'Not specified' : '₹' + Number(item.salaryMax).toLocaleString('en-IN')) + ' per annum' : ''}</small>
                       </div>
                       <div style={{ minWidth: 220, display: 'grid', gap: 10 }}>
+                        {canManageApplications ? <>
                         <label style={{ display: 'grid', gap: 8, color: '#a9bdca', fontSize: 13 }}>
                           Application status
                           <select disabled={busy === item.id} value={item.status} onChange={e => updateStatus(item, e.target.value)} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }}>
@@ -215,6 +220,7 @@ export default function EmployerApplicationsPage() {
                         <button onClick={() => openDossier(item)} disabled={dossierBusy === item.id} style={{ padding: 12, border: 0, borderRadius: 8, background: '#1b9e91', color: 'white', fontWeight: 700, cursor: 'pointer' }}>
                           {dossierBusy === item.id ? 'Loading dossier…' : dossier ? 'Hide candidate dossier' : 'View candidate dossier'}
                         </button>
+                        </> : <p style={{ color: '#a9bdca', fontSize: 13 }}>Assigned Recruiter manages shortlisting, candidate review and interview coordination for this vacancy.</p>}
                       </div>
                     </div>
                     {dossier && <section style={{ marginTop: 18, paddingTop: 18, borderTop: '1px solid #345064', display: 'grid', gap: 16 }}>
