@@ -59,9 +59,9 @@ export default function RecruitmentStaffDashboard() {
           if (!memberships || memberships.length !== 1) throw new Error('Your employer has not approved your access, or your workspace assignment needs review.');
           assignedRole = memberships[0].team_role;
           const { data: employerProfile, error: employerError } = await db.from('profiles')
-            .select('full_name').eq('id', memberships[0].employer_id).single();
+            .select('full_name').eq('id', memberships[0].employer_id).maybeSingle();
           if (employerError) throw employerError;
-          organisation = employerProfile.full_name || 'Your employer';
+          organisation = employerProfile?.full_name || 'Your employer';
         }
         if (live) {
           setStaffName(profile.full_name || user.email || 'Recruitment Staff');
