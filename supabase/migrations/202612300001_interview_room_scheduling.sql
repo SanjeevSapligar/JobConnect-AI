@@ -84,12 +84,6 @@ CREATE POLICY "Employer workspace updates scoped scheduled interviews"
     OR public.is_assigned_employer_recruiter_for_job(job_id)
   );
 
-DROP POLICY IF EXISTS "Candidates respond to own scheduled interviews" ON public.scheduled_interviews;
-CREATE POLICY "Candidates respond to own scheduled interviews"
-  ON public.scheduled_interviews FOR UPDATE TO authenticated
-  USING (candidate_id = auth.uid() AND status = 'SCHEDULED')
-  WITH CHECK (candidate_id = auth.uid() AND status = 'SCHEDULED');
-
 REVOKE ALL ON public.scheduled_interviews FROM anon, authenticated;
 GRANT SELECT ON public.scheduled_interviews TO authenticated;
 GRANT INSERT (
@@ -101,9 +95,40 @@ GRANT UPDATE (
   starts_at, duration_minutes, timezone, meeting_provider, meeting_url,
   calendar_event_id, status, updated_at
 ) ON public.scheduled_interviews TO authenticated;
-GRANT UPDATE (
-  candidate_response, candidate_response_note, responded_at
-) ON public.scheduled_interviews TO authenticated;
+-- Candidate responses use a narrowly scoped SECURITY DEFINER function so candidates
+-- cannot alter interview dates, meeting links, ownership or employer status.
+CREATE OR REPLACE FUNCTION public.respond_to_scheduled_interview(
+  p_interview_id uuid,
+  p_response text,
+  p_note text DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+BEGIN
+  IF p_response NOT IN ('ACCEPTED','REJECTED','RESCHEDULE_REQUESTED') THEN
+    RAISE EXCEPTION 'Invalid interview response';
+  END IF;
+
+  UPDATE public.scheduled_interviews
+  SET candidate_response = p_response,
+      candidate_response_note = NULLIF(btrim(p_note), ''),
+      responded_at = now(),
+      updated_at = now()
+  WHERE id = p_interview_id
+    AND candidate_id = auth.uid()
+    AND status = 'SCHEDULED';
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Scheduled interview not found or no longer available';
+  END IF;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.respond_to_scheduled_interview(uuid,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.respond_to_scheduled_interview(uuid,text,text) TO authenticated;
 
 COMMIT;
 
