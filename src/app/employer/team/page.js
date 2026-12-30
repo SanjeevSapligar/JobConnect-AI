@@ -20,9 +20,7 @@ export default function EmployerTeamPage() {
   const [jobs, setJobs] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [selectedJobs, setSelectedJobs] = useState({});
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteName, setInviteName] = useState('');
-  const [inviteRole, setInviteRole] = useState('RECRUITER');
+  const [recruiterFilter, setRecruiterFilter] = useState('');
 
   async function loadTeam() {
     if (!db) throw Error('Supabase connection is not configured.');
@@ -69,27 +67,6 @@ export default function EmployerTeamPage() {
     return () => { live = false; };
   }, []);
 
-  async function sendInvitation(event) {
-    event.preventDefault();
-    setBusy('invite'); setError(''); setMessage('');
-    try {
-      const { data: { session }, error: sessionError } = await db.auth.getSession();
-      if (sessionError) throw sessionError;
-      if (!session?.access_token) throw Error('Please sign in again.');
-      const response = await fetch('/api/employer/team/invite', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ email: inviteEmail, fullName: inviteName, teamRole: inviteRole })
-      });
-      const result = await response.json();
-      if (!response.ok) throw Error(result.error || 'Invitation could not be sent.');
-      setMessage(result.message || 'Invitation sent.');
-      setInviteEmail(''); setInviteName(''); setInviteRole('RECRUITER');
-      await loadTeam();
-    } catch (e) { setError(e.message || 'Could not send invitation.'); }
-    finally { setBusy(''); }
-  }
-
   async function reviewMember(member, status) {
     setBusy(member.id); setError(''); setMessage('');
     try {
@@ -104,23 +81,24 @@ export default function EmployerTeamPage() {
     finally { setBusy(''); }
   }
 
-  async function assignJob(member) {
-    const jobId = selectedJobs[member.id];
-    if (!jobId) { setError('Select a vacancy before assigning it.'); return; }
+  async function assignJobs(member) {
+    const jobIds = selectedJobs[member.id] || [];
+    if (!jobIds.length) { setError('Select at least one vacancy to assign.'); return; }
     setBusy(member.id); setError(''); setMessage('');
     try {
-      const { error: rpcError } = await db.rpc('employer_assign_job_to_recruiter', {
-        p_user_id: member.user_id,
-        p_job_id: jobId
-      });
-      if (rpcError) throw rpcError;
-      setMessage('Vacancy assigned to recruiter.');
+      for (const jobId of jobIds) {
+        const { error: rpcError } = await db.rpc('employer_assign_job_to_recruiter', { p_user_id: member.user_id, p_job_id: jobId });
+        if (rpcError) throw rpcError;
+      }
+      setMessage(`${jobIds.length} vacancy assignment(s) saved for ${member.profile.full_name || 'the recruiter'}.`);
+      setSelectedJobs(rows => ({ ...rows, [member.id]: [] }));
       await loadTeam();
-    } catch (e) { setError(e.message || 'Could not assign vacancy.'); }
+    } catch (e) { setError(e.message || 'Could not assign selected vacancies.'); }
     finally { setBusy(''); }
   }
 
   const recruiters = members.filter(member => member.team_role === 'RECRUITER' && member.status === 'APPROVED' && member.profile.status === 'ACTIVE');
+  const visibleMembers = members.filter(member => !recruiterFilter || (member.profile.full_name || '').toLowerCase().includes(recruiterFilter.toLowerCase()) || (member.profile.email || '').toLowerCase().includes(recruiterFilter.toLowerCase()));
   const jobTitle = id => jobs.find(job => job.id === id)?.title || 'Vacancy';
   return (
     <main style={{ minHeight: '100vh', background: '#071522', color: '#eef6fa', fontFamily: 'Arial,sans-serif', padding: '32px 20px' }}>
@@ -135,29 +113,13 @@ export default function EmployerTeamPage() {
         {message && <p role="status" style={{ color: '#55d6c2' }}>{message}</p>}
         {loading ? <section style={panel}>Loading team…</section> : !error || members.length ? <>
           <section style={{ ...panel, marginBottom: 18 }}>
-            <h2 style={{ marginTop: 0 }}>Invite a team member</h2>
-            <p style={{ color: '#a9bdca' }}>Send an invitation to an HR Manager or Recruiter. Invitation acceptance does not grant access; the Hiring Manager must approve the resulting pending request.</p>
-            <form onSubmit={sendInvitation} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12, alignItems: 'end' }}>
-              <label style={{ display: 'grid', gap: 7, color: '#a9bdca', fontSize: 13 }}>Full name
-                <input required maxLength={120} value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Team member name" style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }} />
-              </label>
-              <label style={{ display: 'grid', gap: 7, color: '#a9bdca', fontSize: 13 }}>Email address
-                <input required type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="name@company.com" style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }} />
-              </label>
-              <label style={{ display: 'grid', gap: 7, color: '#a9bdca', fontSize: 13 }}>Team role
-                <select value={inviteRole} onChange={e => setInviteRole(e.target.value)} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }}>
-                  <option value="RECRUITER">Recruiter</option>
-                  <option value="HR_MANAGER">HR Manager</option>
-                </select>
-              </label>
-              <button type="submit" disabled={busy === 'invite'} style={button}>{busy === 'invite' ? 'Sending…' : 'Send invitation'}</button>
-            </form>
-          </section>
-          <section style={{ ...panel, marginBottom: 18 }}>
             <h2 style={{ marginTop: 0 }}>Team access requests and members</h2>
-            {!members.length ? <p style={{ color: '#a9bdca' }}>No team members or access requests yet.</p> :
+            <label style={{ display: 'grid', gap: 7, maxWidth: 420, color: '#a9bdca', fontSize: 13, marginBottom: 14 }}>Filter recruiters / team members
+              <input value={recruiterFilter} onChange={e => setRecruiterFilter(e.target.value)} placeholder="Search by name or email" style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }} />
+            </label>
+            {!visibleMembers.length ? <p style={{ color: '#a9bdca' }}>{members.length ? 'No team members match this filter.' : 'No team members or access requests yet.'}</p> :
               <div style={{ display: 'grid', gap: 12 }}>
-                {members.map(member => <article key={member.id} style={{ border: '1px solid #345064', borderRadius: 10, padding: 14 }}>
+                {visibleMembers.map(member => <article key={member.id} style={{ border: '1px solid #345064', borderRadius: 10, padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                     <div>
                       <strong>{member.profile.full_name || 'Name not provided'}</strong>
@@ -175,15 +137,19 @@ export default function EmployerTeamPage() {
                     </div>
                   </div>
                   {member.team_role === 'RECRUITER' && member.status === 'APPROVED' && member.profile.status === 'ACTIVE' &&
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px,1fr) auto', gap: 10, marginTop: 14, alignItems: 'end' }}>
-                      <label style={{ display: 'grid', gap: 7, color: '#a9bdca', fontSize: 13 }}>
-                        Assign a vacancy
-                        <select value={selectedJobs[member.id] || ''} onChange={event => setSelectedJobs(rows => ({ ...rows, [member.id]: event.target.value }))} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }}>
-                          <option value="">Select vacancy</option>
-                          {jobs.map(job => <option key={job.id} value={job.id}>{job.title} · {job.status}</option>)}
-                        </select>
-                      </label>
-                      <button disabled={busy === member.id || !selectedJobs[member.id]} onClick={() => assignJob(member)} style={button}>Assign vacancy</button>
+                    <div style={{ marginTop: 14 }}>
+                      <strong style={{ display: 'block', marginBottom: 10 }}>Select vacancies to assign</strong>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 8 }}>
+                        {jobs.map(job => {
+                          const alreadyAssigned = assignments.some(row => row.user_id === member.user_id && row.job_id === job.id);
+                          const checked = (selectedJobs[member.id] || []).includes(job.id) || alreadyAssigned;
+                          return <label key={job.id} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: 10, border: '1px solid #345064', borderRadius: 8, color: '#c7d8e2' }}>
+                            <input type="checkbox" checked={checked} disabled={alreadyAssigned} onChange={event => setSelectedJobs(rows => ({ ...rows, [member.id]: event.target.checked ? [...(rows[member.id] || []), job.id] : (rows[member.id] || []).filter(id => id !== job.id) }))} />
+                            <span>{job.title} · {job.status}{alreadyAssigned ? ' · Assigned' : ''}</span>
+                          </label>;
+                        })}
+                      </div>
+                      <button disabled={busy === member.id || !(selectedJobs[member.id] || []).length} onClick={() => assignJobs(member)} style={{ ...button, marginTop: 12 }}>{busy === member.id ? 'Assigning…' : 'Assign selected vacancies'}</button>
                     </div>}
                   {member.team_role === 'RECRUITER' && assignments.filter(row => row.user_id === member.user_id).length > 0 &&
                     <p style={{ color: '#a9bdca', marginBottom: 0 }}>Assigned vacancies: {assignments.filter(row => row.user_id === member.user_id).map(row => jobTitle(row.job_id)).join(', ')}</p>}
