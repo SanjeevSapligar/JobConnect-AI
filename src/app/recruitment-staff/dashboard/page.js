@@ -113,14 +113,15 @@ export default function RecruitmentStaffDashboard() {
 
             <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14, marginTop: 18 }}>
               {[
-                ['Candidate coordination', 'Support candidate profile review, shortlisting and follow-ups.'],
-                ['Interview coordination', 'Coordinate interview schedules and candidate communication.'],
-                ['Vacancy tracking', 'Track active employer vacancies and recruitment progress.'],
-              ].map(([title, description]) => (
-                <article key={title} style={panel}>
+                ['Candidate coordination', 'Review assigned applicants, open candidate dossiers, shortlist or reject with reasons, and track follow-ups.', '/employer/applications', 'Open candidate coordination'],
+                ['Interview coordination', 'Schedule interviews for shortlisted candidates, review invitations and record attendance and outcomes.', '/interview-room', 'Open interview coordination'],
+                ['Vacancy tracking', 'View vacancies assigned to you, their status and candidate application progress.', '/recruitment-staff/vacancies', 'Open vacancy tracking'],
+              ].map(([title, description, href, action]) => (
+                <a key={title} href={href} style={{ ...panel, display: 'block', color: 'inherit', textDecoration: 'none', cursor: 'pointer' }}>
                   <h3 style={{ marginTop: 0 }}>{title}</h3>
-                  <p style={{ color: '#a9bdca', lineHeight: 1.55, marginBottom: 0 }}>{description}</p>
-                </article>
+                  <p style={{ color: '#a9bdca', lineHeight: 1.55 }}>{description}</p>
+                  <strong style={{ color: '#55d6c2' }}>{action} →</strong>
+                </a>
               ))}
             </section>
 
