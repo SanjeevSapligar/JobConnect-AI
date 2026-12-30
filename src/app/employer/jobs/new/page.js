@@ -35,11 +35,9 @@ const skills=form.required_skills.split(',').map(s=>s.trim()).filter(Boolean);co
 </div>
 <div style={{display:'grid',gap:10}}>
 <strong>Required languages and proficiency</strong>
-{requiredLanguages.map((item,index)=><div key={item.language} style={{display:'grid',gridTemplateColumns:'minmax(110px,1fr) minmax(100px,0.7fr) repeat(2,minmax(130px,1fr)) auto',gap:10,alignItems:'end',border:'1px solid #345064',borderRadius:8,padding:10}}>
+{requiredLanguages.map((item,index)=><div key={item.language} style={{display:'grid',gridTemplateColumns:'minmax(120px,1fr) minmax(120px,0.7fr) auto',gap:10,alignItems:'center',border:'1px solid #345064',borderRadius:8,padding:10}}>
 <strong>{item.language}</strong>
 <label style={field}>Count<input style={input} type="number" min="1" step="1" value={item.count??1} onChange={e=>setRequiredLanguages(rows=>rows.map((row,i)=>i===index?{...row,count:Math.max(1,Number(e.target.value)||1)}:row))}/></label>
-<label style={field}>Spoken<select style={input} value={item.spoken} onChange={e=>setRequiredLanguages(rows=>rows.map((row,i)=>i===index?{...row,spoken:e.target.value}:row))}>{levels.map(level=><option key={level.value} value={level.value}>{level.label}</option>)}</select></label>
-<label style={field}>Written<select style={input} value={item.written} onChange={e=>setRequiredLanguages(rows=>rows.map((row,i)=>i===index?{...row,written:e.target.value}:row))}>{levels.map(level=><option key={level.value} value={level.value}>{level.label}</option>)}</select></label>
 <button type="button" onClick={()=>setRequiredLanguages(rows=>rows.filter((_,i)=>i!==index))} style={{padding:10,border:'1px solid #a75a5a',borderRadius:8,background:'transparent',color:'#ffb5a9'}}>Remove</button>
 </div>)}
 <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
