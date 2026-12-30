@@ -40,7 +40,7 @@ export default function EmployerTeamPage() {
       db.from('employer_team_memberships')
         .select('id,user_id,team_role,status,request_source,requested_at,reviewed_at')
         .eq('employer_id', user.id).order('requested_at', { ascending: false }),
-      db.from('jobs').select('id,title,location,number_of_positions,status').eq('employer_id', user.id).order('created_at', { ascending: false }),
+      db.from('jobs').select('id,title,location,number_of_positions,status,expertise,description,required_skills,employment_type,min_experience_years,max_experience_years,salary_min,salary_max,process_category,preferred_readiness,required_languages').eq('employer_id', user.id).order('created_at', { ascending: false }),
       db.from('employer_team_job_assignments')
         .select('id,user_id,job_id,created_at').eq('employer_id', user.id)
     ]);
@@ -161,7 +161,21 @@ export default function EmployerTeamPage() {
                   return <div key={job.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 9, background: '#0b1e2c' }}>
                     <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, color: '#eef6fa' }}>
                       <input type="checkbox" checked={selected} onChange={event => setSelectedJobIds(ids => event.target.checked ? [...ids, job.id] : ids.filter(id => id !== job.id))} />
-                      <span><strong>{job.location || 'Location not specified'} – {job.title}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}{currentNames.length ? ` · Currently assigned: ${currentNames.join(', ')}` : ' · Not assigned'}</small></span>
+                      <span><strong>{job.location || 'Location not specified'} – {job.title}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}{currentNames.length ? ` · Currently assigned: ${currentNames.join(', ')}` : ' · Not assigned'}</small>
+                      <details style={{ marginTop: 10, color: '#a9bdca' }}>
+                        <summary style={{ cursor: 'pointer', color: '#55d6c2' }}>View job details – JD, expertise & requirements</summary>
+                        <div style={{ marginTop: 10, padding: 12, background: '#071522', borderRadius: 8, display: 'grid', gap: 7, lineHeight: 1.5 }}>
+                          <div><strong>Expertise:</strong> {job.expertise || 'Not specified'}</div>
+                          <div><strong>Employment:</strong> {job.employment_type || 'Not specified'}</div>
+                          <div><strong>Experience:</strong> {job.min_experience_years ?? 0}–{job.max_experience_years ?? 'Not specified'} years</div>
+                          <div><strong>Salary range:</strong> {job.salary_min == null && job.salary_max == null ? 'Not specified' : `₹${job.salary_min ?? '—'} – ₹${job.salary_max ?? '—'} per annum`}</div>
+                          <div><strong>Process:</strong> {job.process_category || 'Not specified'} · <strong>Readiness:</strong> {job.preferred_readiness || 'Not specified'}</div>
+                          <div><strong>Required languages:</strong> {Array.isArray(job.required_languages) && job.required_languages.length ? job.required_languages.map(language => `${language.language} (spoken: ${language.spoken}, written: ${language.written})`).join('; ') : 'Not specified'}</div>
+                          <div><strong>Skills:</strong> {Array.isArray(job.required_skills) && job.required_skills.length ? job.required_skills.join(', ') : 'Not specified'}</div>
+                          <div><strong>Job description:</strong><p style={{ whiteSpace: 'pre-wrap', margin: '4px 0' }}>{job.description || 'No job description added.'}</p></div>
+                        </div>
+                      </details>
+                    </span>
                     </label>
                     <select value={jobRecruiterChoices[job.id] || (assignedRows[0]?.user_id || '')} onChange={event => setJobRecruiterChoices(rows => ({ ...rows, [job.id]: event.target.value }))} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174', width: '100%' }}>
                       <option value="">Select recruiter</option>
