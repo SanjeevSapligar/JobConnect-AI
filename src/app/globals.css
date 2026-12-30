@@ -515,3 +515,31 @@ footer {
   .candidate-profile-page section { padding: 14px !important; }
   .candidate-profile-page input, .candidate-profile-page select { font-size: 16px !important; }
 }
+
+
+/* Keep mobile expertise choices aligned to the left; checkbox controls must not stretch. */
+@media (max-width: 1000px) {
+  .candidate-expertise-option {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    text-align: left !important;
+    gap: 12px !important;
+  }
+  .candidate-expertise-option input[type="checkbox"] {
+    display: block !important;
+    width: 20px !important;
+    min-width: 20px !important;
+    max-width: 20px !important;
+    height: 20px !important;
+    flex: 0 0 20px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .candidate-expertise-option span {
+    flex: 1 1 auto !important;
+    text-align: left !important;
+    min-width: 0 !important;
+  }
+}
