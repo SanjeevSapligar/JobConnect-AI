@@ -254,6 +254,8 @@ export default function InterviewPage() {
   const silenceFrameRef = useRef(null);
   const audioContextRef = useRef(null);
   const answerRecognitionRef = useRef(null);
+  const readyRecognitionRef = useRef(null);
+  const readyAcceptedRef = useRef(false);
   const repeatRequestedRef = useRef(false);
   const transcriptsRef = useRef({});
   const detectedLanguageRef = useRef('english');
@@ -271,6 +273,7 @@ export default function InterviewPage() {
   const [notice, setNotice] = useState('');
   const [started, setStarted] = useState(false);
   const [questionPromptVisible, setQuestionPromptVisible] = useState(false);
+  const [confirmationPending, setConfirmationPending] = useState(false);
   const [remaining, setRemaining] = useState(LIMIT_SECONDS);
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -537,6 +540,18 @@ export default function InterviewPage() {
     }
   }
 
+  function confirmInterviewReady() {
+    if (readyAcceptedRef.current) return;
+    readyAcceptedRef.current = true;
+    setConfirmationPending(false);
+    try { readyRecognitionRef.current?.stop(); } catch {}
+    setNotice('Confirmation received. Starting your interview…');
+    speakText('Great. Let us begin.', () => {
+      setQuestionPromptVisible(true);
+      speakText(questions[0], () => window.setTimeout(() => startRecording(0, true), 500));
+    });
+  }
+
   function startHandsFreeInterview() {
     setError('');
     setNotice('');
@@ -563,10 +578,12 @@ export default function InterviewPage() {
     const briefing = personalGreeting + 'I am your virtual interviewer. Based on your selected expertise in ' + expertiseLabel + ', I will ask role-related questions. Please answer all questions in English. Explain your thoughts clearly and confidently, using complete answers wherever possible. We will assess your English communication, including fluency, vocabulary, clarity and your ability to maintain English while explaining your ideas. Please answer in English throughout the interview. Are you ready to begin? Please say yes.';
 
     const recognition = new Recognition();
-    recognition.lang = 'hi-IN';
+    recognition.lang = 'en-IN';
     recognition.continuous = true;
     recognition.interimResults = true;
     let accepted = false;
+    readyAcceptedRef.current = false;
+    setConfirmationPending(false);
     let promptDone = false;
     let fatalError = false;
 
@@ -584,7 +601,7 @@ export default function InterviewPage() {
     };
 
     recognition.onresult = event => {
-      if (!promptDone || accepted) return;
+      if (!promptDone || accepted || readyAcceptedRef.current) return;
       // Read the complete current recognition buffer: Chrome may revise an interim
       // result, and Hindi recognition often writes spoken "yes" as "यस".
       const confirmation = Array.from(event.results)
@@ -597,15 +614,12 @@ export default function InterviewPage() {
       if (affirmative) {
         accepted = true;
         autoModeRef.current = true;
-        recognition.stop();
-        setNotice('Confirmation received. Starting your interview…');
-        speakText('Great. Let us begin.', () => {
-          setQuestionPromptVisible(true);
-          speakText(questions[0], () => window.setTimeout(() => startRecording(0, true), 500));
-        });
+        confirmInterviewReady();
       }
     };
 
+    readyRecognitionRef.current = recognition;
+    recognition.onstart = () => setNotice('Listening for your confirmation. Please say “Yes” or tap “I am ready” below.');
     recognition.onerror = event => {
       if (accepted) return;
       if (event.error === 'no-speech' || event.error === 'aborted') return;
@@ -631,6 +645,7 @@ export default function InterviewPage() {
     // and avoids Chrome timing out while the prompt is playing.
     speakText(briefing, () => {
       promptDone = true;
+      setConfirmationPending(true);
       listenForConfirmation();
     });
   }
@@ -798,6 +813,7 @@ export default function InterviewPage() {
                       <p style={{ color: '#a9bdca', lineHeight: 1.6 }}>Your interviewer will welcome you, ask role-based questions and guide you through the interview. Your answers record automatically; a short pause moves to the next question.</p>
                     </div>
                   </div>
+                  {confirmationPending && <button onClick={confirmInterviewReady} style={{ ...button, background: '#1b9e91', color: 'white', marginTop: 12 }}>I am ready — start interview</button>}
                   {error && <p role="alert" style={{ color: '#ffb5a9', background: '#43252a', padding: 12, borderRadius: 8, marginTop: 16 }}>{error}</p>}
                   {remaining === 0 && <p style={{ color: '#ffcf9d', background: '#3b3022', padding: 12, borderRadius: 8 }}>Your 15-minute time limit has ended. Submit the answers you have recorded.</p>}
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
