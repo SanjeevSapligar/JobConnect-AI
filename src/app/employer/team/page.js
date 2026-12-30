@@ -158,7 +158,7 @@ export default function EmployerTeamPage() {
                 <div style={{ padding: 14, borderRadius: 9, border: '1px solid #496174', background: '#0b1e2c' }}><strong style={{ display: 'block', fontSize: 24 }}>{unassignedVacancyCount}</strong><span>Unassigned vacancies</span></div>
               </div>
               {!recruiters.length && <p style={{ color: '#a9bdca' }}>No approved active recruiters are available. Vacancies remain unassigned until a recruiter is approved.</p>}
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, padding: '0 10px 8px', color: '#91a9b8', fontSize: 13 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.2fr) minmax(220px,0.8fr)', gap: 12, padding: '0 10px 8px', color: '#91a9b8', fontSize: 13 }}>
                 <strong>Vacancy / positions</strong><strong>Assign to recruiter</strong>
               </div>
               <div style={{ display: 'grid', gap: 9 }}>
@@ -167,9 +167,9 @@ export default function EmployerTeamPage() {
                   const currentNames = assignedRows.map(row => recruiters.find(member => member.user_id === row.user_id)?.profile.full_name).filter(Boolean);
                   const selected = selectedJobIds.includes(job.id);
                   return <div key={job.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 9, background: '#0b1e2c' }}>
-                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, color: '#eef6fa' }}>
+                    <label style={{ display: 'grid', gridTemplateColumns: '18px minmax(0,1fr)', alignItems: 'start', gap: 10, color: '#eef6fa', minWidth: 0 }}>
                       <input type="checkbox" checked={selected} onChange={event => setSelectedJobIds(ids => event.target.checked ? [...ids, job.id] : ids.filter(id => id !== job.id))} />
-                      <span><strong>{job.location || 'Location not specified'} – {job.title} - {currentNames.length ? `Assigned - ${currentNames.join(', ')}` : 'UnAssigned - UnAssigned'}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}</small>
+                      <span style={{ minWidth: 0 }}><strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{job.location || 'Location not specified'} – {job.title} - {currentNames.length ? `Assigned - ${currentNames.join(', ')}` : 'UnAssigned - UnAssigned'}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}</small>
                       <details style={{ marginTop: 10, color: '#a9bdca' }}>
                         <summary style={{ cursor: 'pointer', color: '#55d6c2' }}>View job details – JD, expertise & requirements</summary>
                         <div style={{ marginTop: 10, padding: 12, background: '#071522', borderRadius: 8, display: 'grid', gap: 7, lineHeight: 1.5 }}>
