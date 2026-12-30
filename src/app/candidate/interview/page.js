@@ -334,72 +334,51 @@ export default function InterviewPage() {
     };
   }, []);
 
-  async function getFemaleEnglishVoice(language = 'english') {
+  async function getFemaleEnglishVoice() {
     if (!('speechSynthesis' in window)) return null;
     let voices = window.speechSynthesis.getVoices();
     if (!voices.length) {
       await new Promise(resolve => {
         let settled = false;
-        const finish = () => { if (settled) return; settled = true; window.speechSynthesis.removeEventListener('voiceschanged', finish); resolve(); };
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          window.speechSynthesis.removeEventListener('voiceschanged', finish);
+          resolve();
+        };
         window.speechSynthesis.addEventListener('voiceschanged', finish);
-        window.setTimeout(finish, 2500);
+        window.setTimeout(finish, 3500);
       });
       voices = window.speechSynthesis.getVoices();
     }
 
-    // Prefer a natural-sounding Indian English female voice. Voice names vary
-    // across Windows, Chrome and Edge, so rank known Indian voices rather than
-    // selecting the first voice that happens to contain a female-sounding name.
-    const preferredLocale = language === 'english' ? /^en-IN$/i : /^hi-IN$/i;
-    const indianEnglish = voices.filter(voice => preferredLocale.test(voice.lang));
-    const preferredNames = [
-      /neerja/i, /heera/i, /swara/i, /raveena/i, /veena/i,
-      /kalpana/i, /lekha/i, /priya/i, /aarti/i
-    ];
+    // Browser voice inventories differ by device. Prefer an Indian-English
+    // female voice, then another recognisable English female voice. If the
+    // device does not expose gender metadata or a female voice, use an
+    // English voice rather than preventing the candidate from completing.
+    const englishVoices = voices.filter(voice => /^en(-|_)/i.test(voice.lang || ''));
     const femaleNames = /female|woman|zira|samantha|karen|susan|hazel|sonia|natasha|aria|jenny|neerja|heera|swara|raveena|veena|kalpana|lekha|priya|aarti/i;
-    const ranked = indianEnglish
-      .filter(voice => femaleNames.test(voice.name))
-      .map(voice => {
-        let score = 0;
-        const index = preferredNames.findIndex(pattern => pattern.test(voice.name));
-        if (index >= 0) score += 100 - index * 5;
-        if (/natural/i.test(voice.name)) score += 35;
-        if (/online/i.test(voice.name)) score += 20;
-        if (!voice.localService) score += 8;
-        return { voice, score };
-      })
-      .sort((a, b) => b.score - a.score);
-    // This browser currently exposes Google Hindi and a clearly identified
-    // Google UK female voice, but no English (India) female voice. Prefer the
-    // Hindi voice for an Indian-language voice profile; otherwise use the
-    // explicitly female UK English voice rather than blocking the interview.
-    const indianLanguageFallback = voices.find(voice =>
-      /^hi-IN$/i.test(voice.lang) && /google/i.test(voice.name)
-    );
-    const knownFemaleFallback = voices.find(voice =>
-      /^en-GB$/i.test(voice.lang) && /google.*female/i.test(voice.name)
-    );
-    const selected = language === 'english' ? (ranked[0]?.voice || knownFemaleFallback || indianLanguageFallback || null) : (indianLanguageFallback || ranked[0]?.voice || null);
-    return {
-      selected,
-      available: voices.map(voice => voice.name + ' (' + voice.lang + ')')
-    };
+    const indianEnglish = englishVoices.filter(voice => /^en[-_]IN$/i.test(voice.lang || ''));
+    const femaleIndian = indianEnglish.find(voice => femaleNames.test(voice.name));
+    const femaleEnglish = englishVoices.find(voice => femaleNames.test(voice.name));
+    const selected = femaleIndian || femaleEnglish || indianEnglish[0] || englishVoices[0] || voices[0] || null;
+    return { selected, femaleMatched: Boolean(femaleIndian || femaleEnglish) };
   }
 
   async function speakText(text, done) {
     if (!('speechSynthesis' in window)) { setError('This browser does not support voice playback. Please use Google Chrome.'); return; }
     window.speechSynthesis.cancel();
-    const voiceCheck = await getFemaleEnglishVoice('english');
+    const voiceCheck = await getFemaleEnglishVoice();
     const femaleVoice = voiceCheck?.selected;
     if (!femaleVoice) {
-      setVoiceLabel('Indian-English female voice not detected');
-      const available = voiceCheck?.available?.length
-        ? ' Voices currently exposed to this browser: ' + voiceCheck.available.slice(0, 12).join(', ') + (voiceCheck.available.length > 12 ? '…' : '')
-        : ' This browser returned no available speech voices.';
-      setError('The browser cannot access a compatible female voice.' + available + ' Please send this voice list so I can select the best compatible option.');
+      setVoiceLabel('Voice unavailable');
+      setError('This device has not provided a speech voice yet. Please enable text-to-speech in your phone settings, then try again.');
       return;
     }
-    setVoiceLabel(femaleVoice.name + ' · ' + femaleVoice.lang);
+    setVoiceLabel(voiceCheck.femaleMatched ? (femaleVoice.name + ' · ' + femaleVoice.lang) : ('Device English voice · ' + femaleVoice.lang));
+    if (!voiceCheck.femaleMatched) {
+      setNotice('A clearly identified female English voice is not available on this device. Using its available English voice so the interview can continue.');
+    }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = femaleVoice.lang || 'en-IN';
     utterance.voice = femaleVoice;
