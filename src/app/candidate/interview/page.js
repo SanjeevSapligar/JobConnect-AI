@@ -439,6 +439,18 @@ export default function InterviewPage() {
         try { answerRecognitionRef.current.onresult = null; answerRecognitionRef.current.stop(); } catch {}
         answerRecognitionRef.current = null;
       }
+      if (stopReasonRef.current === 'no-response') {
+        stopReasonRef.current = 'answer';
+        chunksRef.current = [];
+        setRecording(false);
+        setNotice('No response detected. The interviewer is repeating the question.');
+        speakText('There is no response from you. Please answer the question.', () =>
+          speakText(questions[index], () => window.setTimeout(() => {
+            if (autoModeRef.current && remaining > 0) startRecording(index, true);
+          }, 500))
+        );
+        return;
+      }
       if (stopReasonRef.current === 'repeat') {
         stopReasonRef.current = 'answer';
         chunksRef.current = [];
@@ -525,6 +537,8 @@ export default function InterviewPage() {
       ctx.createMediaStreamSource(streamRef.current).connect(analyser);
       const samples = new Uint8Array(analyser.fftSize);
       let voiceAt = 0, quietAt = 0;
+      const answerWaitStartedAt = Date.now();
+      let noResponsePrompted = false;
       const checkSilence = () => {
         if (recorderRef.current !== recorder || recorder.state !== 'recording') return;
         analyser.getByteTimeDomainData(samples);
@@ -534,6 +548,12 @@ export default function InterviewPage() {
         const now = Date.now();
         if (rms > 0.025) { voiceAt = voiceAt || now; quietAt = 0; }
         else if (voiceAt) { quietAt = quietAt || now; if (now - quietAt > 2500 && now - voiceAt > 1800) { recorder.stop(); return; } }
+        else if (!noResponsePrompted && now - answerWaitStartedAt > 8000) {
+          noResponsePrompted = true;
+          stopReasonRef.current = 'no-response';
+          recorder.stop();
+          return;
+        }
         silenceFrameRef.current = requestAnimationFrame(checkSilence);
       };
       silenceFrameRef.current = requestAnimationFrame(checkSilence);
