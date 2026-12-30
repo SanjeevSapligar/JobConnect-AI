@@ -640,6 +640,10 @@ export default function InterviewPage() {
       }
     };
 
+    // Keep a manual confirmation path visible even if mobile speech recognition
+    // does not return a transcript or the speech callback is delayed.
+    setConfirmationPending(true);
+    setNotice('The interviewer is asking if you are ready. Say “Yes” or tap “I am ready — start interview”.');
     // Let the interviewer finish speaking before opening speech recognition.
     // This prevents the microphone from hearing the interviewer's own prompt
     // and avoids Chrome timing out while the prompt is playing.
