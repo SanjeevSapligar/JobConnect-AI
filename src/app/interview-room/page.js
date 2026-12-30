@@ -47,7 +47,7 @@ export default function InterviewRoom() {
     setIdentity({ name: profile.full_name || user.email || 'User', role: profile.role, userId: user.id, employerId, teamRole });
 
     const { data: scheduled, error: scheduledError } = await db.from('scheduled_interviews')
-      .select('id,application_id,job_id,starts_at,duration_minutes,timezone,meeting_url,status,candidate_response,candidate_response_note,created_at,round_number,interview_type,attendance_status,outcome,feedback,outcome_reason,feedback_due_at')
+      .select('id,application_id,job_id,starts_at,duration_minutes,timezone,meeting_url,status,candidate_response,candidate_response_note,created_at,round_number,interview_type,attendance_status,outcome,feedback,outcome_reason,feedback_due_at,feedback_submitted_at')
       .order('starts_at', { ascending: true });
     if (scheduledError) throw scheduledError;
     setInterviews(scheduled || []);
