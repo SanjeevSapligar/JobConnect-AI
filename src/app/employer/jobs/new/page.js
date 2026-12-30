@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,db=url&&key?createClient(url,key):null;
 const field={display:'grid',gap:8,color:'#dce9ef',fontSize:14};
 const languageOptions=['English','Hindi','Marathi','Gujarati','Bengali','Tamil','Telugu','Kannada','Malayalam','Punjabi','Odia','Urdu','Assamese','Kashmiri','Konkani','Manipuri','Nepali','Other'];
-const standardLanguageOptions=['English','Hindi'];
+const standardLanguageOptions=['English'];
 const regionalLanguageOptions=languageOptions.filter(lang=>!['English','Hindi','Other'].includes(lang));
 const levels=[{value:'BASIC',label:'Basic'},{value:'CONVERSATIONAL',label:'Conversational'},{value:'GOOD',label:'Good'},{value:'FLUENT',label:'Fluent'}];
 const departmentRoles={
@@ -17,7 +17,7 @@ const departmentRoles={
 };const input={padding:13,borderRadius:9,border:'1px solid #345064',background:'#102536',color:'white',width:'100%',boxSizing:'border-box'};
 export default function NewEmployerJob(){
  const [form,setForm]=useState({title:'',department:'Operations',number_of_positions:'1',expertise:'',location:'',employment_type:'Full-time',min_experience_years:'0',max_experience_years:'',salary_min:'',salary_max:'',description:'',required_skills:''});
- const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [processCategory,setProcessCategory]=useState('DOMESTIC_PREMIUM');const [requiredLanguages,setRequiredLanguages]=useState([{language:'English',spoken:'GOOD',written:'GOOD'},{language:'Hindi',spoken:'GOOD',written:'GOOD'}]);const [languageToAdd,setLanguageToAdd]=useState('Hindi');
+ const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [processCategory,setProcessCategory]=useState('DOMESTIC_PREMIUM');const [requiredLanguages,setRequiredLanguages]=useState([{language:'English',spoken:'GOOD',written:'GOOD'}]);const [languageToAdd,setLanguageToAdd]=useState('Marathi');
  const availableLanguageOptions=processCategory==='DOMESTIC_REGIONAL_LANGUAGE'?regionalLanguageOptions:standardLanguageOptions;
  function update(e){setForm(v=>({...v,[e.target.name]:e.target.value}))}
  async function submit(e){e.preventDefault();setMessage('');if(!db){setMessage('Supabase connection is not configured.');return;}setBusy(true);try{const {data:{user},error:ae}=await db.auth.getUser();if(ae)throw ae;if(!user)throw Error('Please sign in again.');const {data:profile,error:pe}=await db.from('profiles').select('role,status').eq('id',user.id).single();if(pe)throw pe;if(!profile||profile.status!=='ACTIVE')throw Error('An active employer account or approved HR Manager membership is required.');let employerId=user.id;if(profile.role==='EMPLOYER'){employerId=user.id;}else if(profile.role==='EMPLOYER_TEAM'){const {data:memberships,error:me}=await db.from('employer_team_memberships').select('employer_id,team_role,status').eq('user_id',user.id).eq('status','APPROVED');if(me)throw me;if(!memberships?.length)throw Error('Your employer team access is awaiting approval.');if(memberships.length!==1)throw Error('This account has more than one employer workspace. Please contact your Employer Admin.');if(memberships[0].team_role!=='HR_MANAGER')throw Error('Only Employer Admins and HR Managers can create vacancies.');employerId=memberships[0].employer_id;}else{throw Error('This account cannot create employer vacancies.');}const normalized=value=>(value||'').trim().toLowerCase().replace(/\\s+/g,' ');
@@ -30,7 +30,7 @@ const skills=form.required_skills.split(',').map(s=>s.trim()).filter(Boolean);co
 <h2 style={{margin:0}}>Hiring requirements & language matching</h2>
 <p style={{color:'#a9bdca',margin:0}}>Set requirements for this vacancy. JobConnect will use these employer-defined requirements to filter relevant applicants.</p>
 <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:14}}>
-<label style={field}>Process category<select style={input} value={processCategory} onChange={e=>{const next=e.target.value;setProcessCategory(next);setLanguageToAdd(next==='DOMESTIC_REGIONAL_LANGUAGE'?'Marathi':'Hindi');}}><option value="INTERNATIONAL">International</option><option value="DOMESTIC_PREMIUM">Domestic – Premium</option><option value="DOMESTIC_SEMI_PREMIUM">Domestic – Semi-Premium</option><option value="DOMESTIC_HINDI_FOCUSED">Domestic – Hindi-focused</option><option value="DOMESTIC_REGIONAL_LANGUAGE">Domestic – Regional-language process</option></select></label>
+<label style={field}>Process category<select style={input} value={processCategory} onChange={e=>{const next=e.target.value;setProcessCategory(next);setLanguageToAdd('Marathi');}}><option value="INTERNATIONAL">International</option><option value="DOMESTIC_PREMIUM">Domestic – Premium</option><option value="DOMESTIC_SEMI_PREMIUM">Domestic – Semi-Premium</option><option value="DOMESTIC_HINDI_FOCUSED">Domestic – Hindi-focused</option><option value="DOMESTIC_REGIONAL_LANGUAGE">Domestic – Regional-language process</option></select></label>
 
 </div>
 <div style={{display:'grid',gap:10}}>
