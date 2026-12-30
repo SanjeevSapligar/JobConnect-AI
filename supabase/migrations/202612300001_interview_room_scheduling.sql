@@ -106,7 +106,7 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $function$
 BEGIN
   IF p_response NOT IN ('ACCEPTED','REJECTED','RESCHEDULE_REQUESTED') THEN
     RAISE EXCEPTION 'Invalid interview response';
@@ -125,7 +125,7 @@ BEGIN
     RAISE EXCEPTION 'Scheduled interview not found or no longer available';
   END IF;
 END;
-$;
+$function$;
 
 REVOKE ALL ON FUNCTION public.respond_to_scheduled_interview(uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.respond_to_scheduled_interview(uuid,text,text) TO authenticated;
