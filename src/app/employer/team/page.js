@@ -20,7 +20,7 @@ export default function EmployerTeamPage() {
   const [jobs, setJobs] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [selectedJobIds, setSelectedJobIds] = useState([]);
-  const [selectedRecruiterId, setSelectedRecruiterId] = useState('');
+  const [jobRecruiterChoices, setJobRecruiterChoices] = useState({});
   const [recruiterFilter, setRecruiterFilter] = useState('');
 
   async function loadTeam() {
@@ -40,7 +40,7 @@ export default function EmployerTeamPage() {
       db.from('employer_team_memberships')
         .select('id,user_id,team_role,status,request_source,requested_at,reviewed_at')
         .eq('employer_id', user.id).order('requested_at', { ascending: false }),
-      db.from('jobs').select('id,title,status').eq('employer_id', user.id).order('created_at', { ascending: false }),
+      db.from('jobs').select('id,title,location,number_of_positions,status').eq('employer_id', user.id).order('created_at', { ascending: false }),
       db.from('employer_team_job_assignments')
         .select('id,user_id,job_id,created_at').eq('employer_id', user.id)
     ]);
@@ -83,17 +83,20 @@ export default function EmployerTeamPage() {
   }
 
   async function assignSelectedJobs() {
-    const recruiter = recruiters.find(member => member.user_id === selectedRecruiterId);
-    if (!recruiter) { setError('Select an approved recruiter first.'); return; }
-    if (!selectedJobIds.length) { setError('Select at least one vacancy.'); return; }
+    const chosenJobs = selectedJobIds.map(jobId => ({ jobId, recruiterId: jobRecruiterChoices[jobId] })).filter(row => row.recruiterId);
+    if (!chosenJobs.length) { setError('Select vacancies and choose a recruiter for each selected vacancy.'); return; }
     setBusy('assignments'); setError(''); setMessage('');
     try {
-      for (const jobId of selectedJobIds) {
-        const { error: rpcError } = await db.rpc('employer_assign_job_to_recruiter', { p_user_id: recruiter.user_id, p_job_id: jobId });
+      for (const row of chosenJobs) {
+        const { error: rpcError } = await db.rpc('employer_assign_job_to_recruiter', {
+          p_user_id: row.recruiterId,
+          p_job_id: row.jobId
+        });
         if (rpcError) throw rpcError;
       }
-      setMessage(`${selectedJobIds.length} vacancy assignment(s) saved for ${recruiter.profile.full_name || 'the recruiter'}.`);
+      setMessage(`${chosenJobs.length} vacancy assignment(s) saved.`);
       setSelectedJobIds([]);
+      setJobRecruiterChoices({});
       await loadTeam();
     } catch (e) { setError(e.message || 'Could not assign selected vacancies.'); }
     finally { setBusy(''); }
@@ -144,28 +147,30 @@ export default function EmployerTeamPage() {
               </div>}
           </section>
           <section style={panel}>
-            <h2 style={{ marginTop: 0 }}>Assign vacancies to a recruiter</h2>
-            <p style={{ color: '#a9bdca' }}>Select one or more vacancies, choose the approved recruiter, then assign the selected vacancies together.</p>
-            {!jobs.length ? <p style={{ color: '#a9bdca' }}>Create a vacancy before assigning work to recruiters.</p> : <>
-              <label style={{ display: 'grid', gap: 7, maxWidth: 520, color: '#a9bdca', fontSize: 13, marginBottom: 16 }}>Choose recruiter
-                <select value={selectedRecruiterId} onChange={event => setSelectedRecruiterId(event.target.value)} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174' }}>
-                  <option value="">Select an approved recruiter</option>
-                  {recruiters.map(member => <option key={member.user_id} value={member.user_id}>{member.profile.full_name || member.profile.email || 'Recruiter'} · {member.profile.email || ''}</option>)}
-                </select>
-              </label>
-              <strong style={{ display: 'block', marginBottom: 10 }}>Available vacancies</strong>
+            <h2 style={{ marginTop: 0 }}>Vacancy assignment</h2>
+            <p style={{ color: '#a9bdca' }}>Select each vacancy and choose the recruiter responsible for it. You can assign different vacancies to different recruiters in one action.</p>
+            {!jobs.length ? <p style={{ color: '#a9bdca' }}>Create a vacancy before assigning work to recruiters.</p> : !recruiters.length ? <p style={{ color: '#a9bdca' }}>No approved active recruiters are available yet. Recruiters must register and be approved first.</p> : <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, padding: '0 10px 8px', color: '#91a9b8', fontSize: 13 }}>
+                <strong>Vacancy / positions</strong><strong>Assign to recruiter</strong>
+              </div>
               <div style={{ display: 'grid', gap: 9 }}>
                 {jobs.map(job => {
-                  const assignedIds = assignments.filter(row => row.job_id === job.id).map(row => row.user_id);
-                  const assignedNames = recruiters.filter(member => assignedIds.includes(member.user_id)).map(member => member.profile.full_name || member.profile.email || 'Recruiter');
-                  const alreadyAssigned = !!selectedRecruiterId && assignedIds.includes(selectedRecruiterId);
-                  return <label key={job.id} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 8, color: '#c7d8e2' }}>
-                    <input type="checkbox" checked={selectedJobIds.includes(job.id)} disabled={alreadyAssigned} onChange={event => setSelectedJobIds(ids => event.target.checked ? [...ids, job.id] : ids.filter(id => id !== job.id))} />
-                    <span><strong>{job.title}</strong> · {job.status}<small style={{ display: 'block', color: '#91a9b8', marginTop: 4 }}>{assignedNames.length ? `Currently assigned to: ${assignedNames.join(', ')}` : 'Not yet assigned'}{alreadyAssigned ? ' · Already assigned to selected recruiter' : ''}</small></span>
-                  </label>;
+                  const assignedRows = assignments.filter(row => row.job_id === job.id);
+                  const currentNames = assignedRows.map(row => recruiters.find(member => member.user_id === row.user_id)?.profile.full_name).filter(Boolean);
+                  const selected = selectedJobIds.includes(job.id);
+                  return <div key={job.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 9, background: '#0b1e2c' }}>
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, color: '#eef6fa' }}>
+                      <input type="checkbox" checked={selected} onChange={event => setSelectedJobIds(ids => event.target.checked ? [...ids, job.id] : ids.filter(id => id !== job.id))} />
+                      <span><strong>{job.location || 'Location not specified'} – {job.title}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}{currentNames.length ? ` · Currently assigned: ${currentNames.join(', ')}` : ' · Not assigned'}</small></span>
+                    </label>
+                    <select value={jobRecruiterChoices[job.id] || (assignedRows[0]?.user_id || '')} onChange={event => setJobRecruiterChoices(rows => ({ ...rows, [job.id]: event.target.value }))} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174', width: '100%' }}>
+                      <option value="">Select recruiter</option>
+                      {recruiters.map(member => <option key={member.user_id} value={member.user_id}>{member.profile.full_name || member.profile.email || 'Recruiter'}</option>)}
+                    </select>
+                  </div>;
                 })}
               </div>
-              <button disabled={busy === 'assignments' || !selectedRecruiterId || !selectedJobIds.length} onClick={assignSelectedJobs} style={{ ...button, marginTop: 14 }}>{busy === 'assignments' ? 'Assigning…' : `Assign ${selectedJobIds.length} selected vacancy/vacancies to recruiter`}</button>
+              <button disabled={busy === 'assignments' || !selectedJobIds.length || !selectedJobIds.some(id => jobRecruiterChoices[id] || assignments.some(row => row.job_id === id))} onClick={assignSelectedJobs} style={{ ...button, marginTop: 14 }}>{busy === 'assignments' ? 'Assigning…' : `Assign ${selectedJobIds.length} selected vacancy/vacancies`}</button>
             </>}
           </section>
         </> : null}
