@@ -169,7 +169,7 @@ export default function EmployerTeamPage() {
                   return <div key={job.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 9, background: '#0b1e2c' }}>
                     <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, color: '#eef6fa' }}>
                       <input type="checkbox" checked={selected} onChange={event => setSelectedJobIds(ids => event.target.checked ? [...ids, job.id] : ids.filter(id => id !== job.id))} />
-                      <span><strong>{job.location || 'Location not specified'} – {job.title}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{currentNames.length ? `${job.location || 'Location not specified'} – ${job.title} - Assigned - ${currentNames.join(', ')}` : `${job.location || 'Location not specified'} – ${job.title} - UnAssigned - UnAssigned`}</small>
+                      <span><strong>{job.location || 'Location not specified'} – {job.title} - {currentNames.length ? `Assigned - ${currentNames.join(', ')}` : 'UnAssigned - UnAssigned'}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}</small>
                       <details style={{ marginTop: 10, color: '#a9bdca' }}>
                         <summary style={{ cursor: 'pointer', color: '#55d6c2' }}>View job details – JD, expertise & requirements</summary>
                         <div style={{ marginTop: 10, padding: 12, background: '#071522', borderRadius: 8, display: 'grid', gap: 7, lineHeight: 1.5 }}>
