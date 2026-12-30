@@ -166,7 +166,7 @@ export default function EmployerTeamPage() {
                   const assignedRows = assignments.filter(row => row.job_id === job.id);
                   const currentNames = assignedRows.map(row => recruiters.find(member => member.user_id === row.user_id)?.profile.full_name).filter(Boolean);
                   const selected = selectedJobIds.includes(job.id);
-                  return <div key={job.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 9, background: '#0b1e2c' }}>
+                  return <div key={job.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(150px,0.65fr) minmax(220px,0.8fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 9, background: '#0b1e2c' }}>
                     <label style={{ display: 'grid', gridTemplateColumns: '18px minmax(0,1fr)', alignItems: 'start', gap: 10, color: '#eef6fa', minWidth: 0 }}>
                       <input type="checkbox" checked={selected} onChange={event => setSelectedJobIds(ids => event.target.checked ? [...ids, job.id] : ids.filter(id => id !== job.id))} />
                       <span style={{ minWidth: 0 }}><strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{job.location || 'Location not specified'} – {job.title}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}</small>
