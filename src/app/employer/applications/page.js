@@ -50,7 +50,11 @@ export default function EmployerApplicationsPage() {
       throw new Error('This account does not have employer workspace access.');
     }
 
-    setCanManageApplications(profile.role === 'EMPLOYER_TEAM' && teamRole === 'RECRUITER');
+    if (profile.role !== 'EMPLOYER_TEAM' || teamRole !== 'RECRUITER') {
+      router.replace('/employer/dashboard');
+      return;
+    }
+    setCanManageApplications(true);
 
     let jobsQuery = db.from('jobs').select('id,title,salary_min,salary_max').eq('employer_id', employerId);
     if (teamRole === 'RECRUITER') {
@@ -184,7 +188,7 @@ export default function EmployerApplicationsPage() {
           <p style={{ color: '#55d6c2', letterSpacing: 2 }}>EMPLOYER WORKSPACE</p>
           <h1>Candidate applications</h1>
           <p style={{ color: '#a9bdca' }}>Review applicants and open a secure candidate dossier containing their profile, resume and submitted AI interview recording.</p>
-          {!canManageApplications && <p style={{ color: '#55d6c2' }}>Hiring Manager view: recruitment decisions and candidate dossier review are handled by the assigned Recruiter.</p>}
+          
         </header>
         {loading ? <section style={panel}>Loading applications…</section> : error && !items.length ? <section role="alert" style={{ ...panel, color: '#ffb5a9' }}>{error}</section> : (
           <>
