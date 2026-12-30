@@ -158,8 +158,8 @@ export default function EmployerTeamPage() {
                 <div style={{ padding: 14, borderRadius: 9, border: '1px solid #496174', background: '#0b1e2c' }}><strong style={{ display: 'block', fontSize: 24 }}>{unassignedVacancyCount}</strong><span>Unassigned vacancies</span></div>
               </div>
               {!recruiters.length && <p style={{ color: '#a9bdca' }}>No approved active recruiters are available. Vacancies remain unassigned until a recruiter is approved.</p>}
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.2fr) minmax(220px,0.8fr)', gap: 12, padding: '0 10px 8px', color: '#91a9b8', fontSize: 13 }}>
-                <strong>Vacancy / positions</strong><strong>Assign to recruiter</strong>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(150px,0.65fr) minmax(220px,0.8fr)', gap: 12, padding: '0 10px 8px', color: '#91a9b8', fontSize: 13 }}>
+                <strong>Vacancy / positions</strong><strong>Assignment status</strong><strong>Assign to recruiter</strong>
               </div>
               <div style={{ display: 'grid', gap: 9 }}>
                 {jobs.map(job => {
@@ -169,7 +169,7 @@ export default function EmployerTeamPage() {
                   return <div key={job.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(220px,1fr)', gap: 12, alignItems: 'center', padding: 12, border: '1px solid #345064', borderRadius: 9, background: '#0b1e2c' }}>
                     <label style={{ display: 'grid', gridTemplateColumns: '18px minmax(0,1fr)', alignItems: 'start', gap: 10, color: '#eef6fa', minWidth: 0 }}>
                       <input type="checkbox" checked={selected} onChange={event => setSelectedJobIds(ids => event.target.checked ? [...ids, job.id] : ids.filter(id => id !== job.id))} />
-                      <span style={{ minWidth: 0 }}><strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{job.location || 'Location not specified'} – {job.title} - {currentNames.length ? `Assigned - ${currentNames.join(', ')}` : 'UnAssigned - UnAssigned'}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}</small>
+                      <span style={{ minWidth: 0 }}><strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{job.location || 'Location not specified'} – {job.title}</strong><small style={{ display: 'block', color: '#a9bdca', marginTop: 4 }}>{job.number_of_positions ?? 1} vacancies · {job.status}</small>
                       <details style={{ marginTop: 10, color: '#a9bdca' }}>
                         <summary style={{ cursor: 'pointer', color: '#55d6c2' }}>View job details – JD, expertise & requirements</summary>
                         <div style={{ marginTop: 10, padding: 12, background: '#071522', borderRadius: 8, display: 'grid', gap: 7, lineHeight: 1.5 }}>
@@ -185,6 +185,7 @@ export default function EmployerTeamPage() {
                       </details>
                     </span>
                     </label>
+                    <div style={{ padding: '10px 12px', borderRadius: 8, border: currentNames.length ? '1px solid #245b52' : '1px solid #496174', background: currentNames.length ? '#0d302f' : '#0b1e2c', color: currentNames.length ? '#65dfbd' : '#c2cfda', fontWeight: 700, textAlign: 'center' }}>{currentNames.length ? `ASSIGNED – ${currentNames.join(', ')}` : 'UNASSIGNED'}</div>
                     <select value={jobRecruiterChoices[job.id] || (assignedRows[0]?.user_id || '')} onChange={event => setJobRecruiterChoices(rows => ({ ...rows, [job.id]: event.target.value }))} style={{ padding: 11, borderRadius: 8, background: '#071b2a', color: '#eef6fa', border: '1px solid #496174', width: '100%' }}>
                       <option value="">Select recruiter</option>
                       {recruiters.map(member => <option key={member.user_id} value={member.user_id}>{member.profile.full_name || member.profile.email || 'Recruiter'}</option>)}
